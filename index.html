@@ -684,7 +684,7 @@ function walkFrame(t,move){
  for(const [a,k] of legs){part(SHIN,620,1240,500+332*Math.sin(a),hy+332*Math.cos(a),Math.atan2(90,360)-k);part(THIGH,500,930,500,hy,Math.atan2(120,310)-a);}
  part(TORSO,0,0,0,hy-930,0);wc.restore();mt.update();
 }
-mt.hasAlpha=true;mm.diffuseTexture=mm.emissiveTexture=mt;mm.disableLighting=true;mm.diffuseColor=C(0,0,0);mm.backFaceCulling=false;mm.transparencyMode=1;
+mt.hasAlpha=true;mm.diffuseTexture=mm.emissiveTexture=mt;mm.disableLighting=true;mm.diffuseColor=C(0,0,0);mm.backFaceCulling=false;mm.opacityTexture=mt;mm.useAlphaFromDiffuseTexture=true;man.alphaIndex=3;
 man.material=mm;man.billboardMode=2;man.scaling.x=-1;
 const props=new B.TransformNode("props",scene);
 for(const y of [.6,1.2,1.8,2.4])box(.5,.08,.6,white,props,-1.1,y,-647);
@@ -709,7 +709,7 @@ scene.onBeforeRenderObservable.add(()=>{
  if(intro<6.5&&body_.complete&&body_.naturalWidth)walkFrame(walk<1?walk*9.4/1.94*Math.PI*2:up*12,walk<1?1:up<1?.8:.1);
  if(old<6.5&&intro>=6.5){man.setEnabled(false);pilot.forEach(m=>m.setEnabled(true));talk("I am strapped in. Canopy closed. Radio check.");}
  jet.setEnabled(true);spr.setEnabled(false);
- cam.upVector=V(0,1,0);cam.position.set(-15+intro*.4,4.5,-636);cam.setTarget(V(-2,2,-649));
+ cam.upVector=V(0,1,0);cam.position.set(man.position.x-1.2,2.7,-640.8);cam.setTarget(V(man.position.x+.3,man.position.y,-647));
  if(intro>10)endIntro();
 });
 
