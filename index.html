@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="gu">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Jet Sim V4</title>
+<title>Jet Sim V5</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d2a4a;font-family:system-ui,sans-serif;color:#fff}
@@ -20,37 +20,39 @@ button:active{background:#2b86d1}
 #menu h1{margin:0;font-size:38px}
 #menu button{width:230px}
 #frame{position:fixed;inset:0;pointer-events:none;border:14px solid #101820;border-bottom-width:90px;border-radius:44% 44% 0 0/14% 14% 0 0}
+#go{position:fixed;left:50%;bottom:220px;transform:translateX(-50%);width:200px;background:#1f8f4e}
 #msg{position:fixed;top:30%;width:100%;text-align:center;font-size:28px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden></div>
-<div id="hud">ઊંચાઈ <span id="alt">0</span> m<br>સ્પીડ <span id="spd">0</span> km/h</div>
+<div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <div id="pad">
 <span></span><button data-k="up">▲</button><span></span>
 <button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
 </div>
 <div id="act">
-<button id="view">કોકપિટ</button>
-<button data-k="fast">સ્પીડ +</button>
-<button data-k="slow">સ્પીડ −</button>
+<button id="view">COCKPIT</button>
+<button data-k="fast">SPEED +</button>
+<button data-k="slow">SPEED −</button>
 <button id="roll">ROLL</button>
-<button data-k="fire" style="background:#a32020cc">ફાયર</button>
+<button data-k="fire" style="background:#a32020cc">FIRE</button>
 <button id="mute">🔊</button>
 </div>
 <div id="msg"></div>
+<button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Sim</h1>
-<button id="tap">શરૂ કરવા ટેપ કરો</button>
-<button id="high" hidden>હાઈ ગ્રાફિક્સ</button>
-<button id="low" hidden>સ્મૂથ (જૂનો ફોન)</button>
+<button id="tap">TAP TO START</button>
+<button id="high" hidden>HIGH GRAPHICS</button>
+<button id="low" hidden>SMOOTH (OLD PHONE)</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.0/babylon.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-if(!window.BABYLON){$("msg").textContent="ઇન્ટરનેટ ચેક કરીને ફરી ખોલો";throw new Error("Babylon missing");}
+if(!window.BABYLON){$("msg").textContent="Check your internet and reload";throw new Error("Babylon missing");}
 const B=BABYLON,V=(x,y,z)=>new B.Vector3(x,y,z),C=(r,g,b)=>new B.Color3(r,g,b);
 const engine=new B.Engine($("c"),true),scene=new B.Scene(engine);
 scene.clearColor=new B.Color4(.78,.86,.93,1);
@@ -64,7 +66,6 @@ const body=mat(.50,.55,.61,.5),under=mat(.34,.38,.43),dark=mat(.08,.09,.11,.6),w
 const glass=mat(.25,.35,.45,1);glass.alpha=.35;
 const fire=mat(0,0,0,0);fire.emissiveColor=C(1,.55,.15);fire.alpha=.75;
 
-/* પહાડ: દર P મીટરે નકશો રિપીટ થાય, એટલે ક્યારેય પૂરો ન થાય */
 const P=4000,A=Math.PI*2/P;
 function height(x,z){
  const n=Math.sin(2*A*x)*Math.cos(3*A*z)+.5*Math.sin(5*A*x+3*A*z+1)+.22*Math.cos(11*A*x-7*A*z)+.1*Math.sin(23*A*x+19*A*z);
@@ -87,7 +88,6 @@ function makeLand(sub){
  g.material=mat(1,1,1,0);
 }
 
-/* રનવે: નકશાના દરેક ભાગમાં */
 const road=mat(.16,.17,.19,0),line=mat(.9,.9,.85,0);
 for(const ox of [-P,0,P])for(const oz of [-P,0,P]){
  B.MeshBuilder.CreateGround("rw",{width:45,height:1400},scene).material=road;
@@ -95,7 +95,6 @@ for(const ox of [-P,0,P])for(const oz of [-P,0,P]){
  for(let z=-660;z<=660;z+=60){const d=B.MeshBuilder.CreateGround("d",{width:1.5,height:25},scene);d.material=line;d.position.set(ox,.6,oz+z);}
 }
 
-/* અવાજ (કોડથી બનાવેલો) */
 let au,out,eng,whine,turb,burn,wind,wheels,noise,muted=false;
 const music=new Audio("menu.mp3");music.loop=true;music.volume=.35;let cur="menu";
 function track(n){if(cur!==n){cur=n;music.src=n+".mp3";}music.play().catch(()=>{});}
@@ -132,7 +131,6 @@ function engineSound(){
  to(wheels.g.gain,ground?Math.min(1,speed/200):0);
 }
 
-/* ગોળીઓ */
 const bm=mat(0,0,0,0);bm.emissiveColor=C(1,.8,.2);
 const shots=[];let gun=0,next=0;
 for(let i=0;i<30;i++){const m=B.MeshBuilder.CreateBox("b",{width:.15,height:.15,depth:6},scene);m.material=bm;m.setEnabled(false);shots.push({m,v:V(0,0,0),t:0});}
@@ -147,7 +145,6 @@ function guns(dt,w){
  for(const s of shots)if(s.t>0){s.t-=dt;s.m.position.addInPlace(s.v.scale(dt));if(s.t<=0)s.m.setEnabled(false);}
 }
 
-/* જેટ મોડલ */
 const jet=new B.TransformNode("jet",scene);
 function add(m,material,x=0,y=0,z=0){m.material=material;m.parent=jet;m.position.set(x,y,z);return m;}
 function tube(len,front,back,material,x,y,z){
@@ -166,7 +163,6 @@ tube(3,.8,1.3,body,0,0,5);
 tube(2,0,.8,dark,0,0,7.5);
 const canopy=add(B.MeshBuilder.CreateSphere("cp",{diameter:1},scene),glass,0,.75,3);
 canopy.scaling.set(1,1.1,3);
-/* પાયલોટ */
 const pilot=[
  add(B.MeshBuilder.CreateBox("torso",{width:.55,height:.45,depth:.35},scene),under,0,.7,2.8),
  add(B.MeshBuilder.CreateSphere("helmet",{diameter:.45},scene),white,0,1.08,2.85),
@@ -185,7 +181,6 @@ for(const s of [-1,1]){
  tube(2.8,.22,.22,white,s*4.6,-.3,-2);tube(.5,0,.22,dark,s*4.6,-.3,-.35);
 }
 
-/* નરમ વાદળ */
 const tex=new B.DynamicTexture("ct",256,scene,true),x2=tex.getContext();
 for(let i=0;i<45;i++){
  const x=60+Math.random()*136,y=100+Math.random()*60,r=22+Math.random()*30;
@@ -206,7 +201,6 @@ function makeClouds(n){
  }
 }
 
-/* આકાશ: તમારી ઇમેજનો ગોળ પડદો */
 const dome=new B.Mesh("sky",scene),dv=new B.VertexData(),el=[-90,-25,-12,0,12,25,90];
 dv.positions=[];dv.uvs=[];dv.indices=[];
 el.forEach((e,j)=>{for(let i=0;i<=64;i++){
@@ -221,15 +215,14 @@ st.wrapU=B.Texture.MIRROR_ADDRESSMODE;st.wrapV=B.Texture.CLAMP_ADDRESSMODE;
 sm.emissiveTexture=st;sm.disableLighting=true;sm.backFaceCulling=false;
 dome.material=sm;dome.applyFog=false;dome.infiniteDistance=true;
 
-/* તમારું જેટ: પાછળથી દેખાતી ઇમેજ */
 const spr=B.MeshBuilder.CreatePlane("spr",{width:14,height:6.7},scene),pm=new B.StandardMaterial("pm",scene);
 const pt=new B.Texture("jet.png",scene);pt.hasAlpha=true;
 pm.diffuseTexture=pt;pm.emissiveTexture=pt;pm.useAlphaFromDiffuseTexture=true;pm.disableLighting=true;pm.backFaceCulling=false;
 pm.diffuseColor=C(0,0,0);spr.material=pm;
 const glow=[-1.35,1.35].map(x=>{const g=B.MeshBuilder.CreateDisc("gl",{radius:.5,tessellation:20},scene);g.material=fire;g.parent=spr;g.position.set(x,-2.35,-.05);return g;});
 
-/* પાયલોટના હાવભાવ: 0 શાંત,1 ફોકસ,2 ગુસ્સો,3 ડર,4 દર્દ,5 ખુશી,6 ભાવુક */
-let hold=0,landed=false;
+let hold=0,landed=false,auto=false,climb=0;
+$("go").onclick=()=>{auto=true;};
 function face(i){$("pilot").style.backgroundPosition=(i*100/6)+"% 0";}
 function react(i,t){face(i);hold=t;}
 $("tap").onclick=()=>{$("tap").hidden=true;$("high").hidden=$("low").hidden=false;track("menu");};
@@ -246,19 +239,19 @@ onkeyup=e=>{if(map[e.key])keys[map[e.key]]=false;};
 let started=false,cockpit=false,speed=0,ground=true,pitch=0,yaw=0,bank=0,roll=0,rolling=false,msgTime=0;
 const GY=2.2;
 jet.position.set(0,GY,-650);
-function toRunway(){jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
+function toRunway(){auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
 function say(t,sec){$("msg").textContent=t;msgTime=sec;}
 $("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊";if(au)muted?au.suspend():au.resume();music.muted=muted;};
 document.onvisibilitychange=()=>{if(!au)return;if(document.hidden){au.suspend();music.pause();}else if(!muted){au.resume();music.play().catch(()=>{});}};
 $("roll").onclick=()=>{if(!ground)rolling=true;};
 $("view").onclick=()=>{
  cockpit=!cockpit;$("frame").hidden=!cockpit;
- $("view").textContent=cockpit?"બહારથી":"કોકપિટ";
+ $("view").textContent=cockpit?"OUTSIDE":"COCKPIT";
  pilot.forEach(m=>m.setEnabled(!cockpit));canopy.setEnabled(!cockpit);
 };
 function start(high){
  $("menu").hidden=true;started=true;initAudio();track("flight");
- say("સ્પીડ + દબાવો, 250 પછી ▲",5);
+ say("Tap TAKE OFF",5);
  engine.setHardwareScalingLevel(high?1/Math.min(devicePixelRatio,1.8):1.2);
  makeLand(high?240:140);makeClouds(high?60:25);
 }
@@ -269,14 +262,14 @@ const wrap=v=>((v+P/2)%P+P)%P-P/2;
 scene.onBeforeRenderObservable.add(()=>{
  const dt=started?Math.min(engine.getDeltaTime()/1000,.05):0,p=jet.position;
  const up=(keys.up?1:0)-(keys.down?1:0),turn=(keys.right?1:0)-(keys.left?1:0);
- const throttle=(keys.fast?1:0)-(keys.slow?1:0);
+ const throttle=auto?1:(keys.fast?1:0)-(keys.slow?1:0);
  speed=Math.max(ground?0:180,Math.min(900,speed+throttle*(ground?100:180)*dt));
  const runway=Math.abs(wrap(p.x))<26&&Math.abs(wrap(p.z))<710;
  if(ground){
   pitch=bank=0;yaw+=turn*.35*dt*Math.min(1,speed/80);
-  if(speed>=250&&keys.up){ground=false;landed=false;react(1,3);track("flight");pitch=-.15;}
+  if(speed>=250&&(keys.up||auto)){ground=false;climb=auto?14:0;auto=false;landed=false;react(1,3);track("flight");pitch=-.15;}
  }else{
-  let target=-up*.55;if(p.y<90)target=Math.min(target,.18);
+  let target=-up*.55;if(climb>0){climb-=dt;if(!up)target=-.45;}if(p.y<90)target=Math.min(target,.18);
   pitch+=(target-pitch)*Math.min(1,dt*2.5);
   bank+=(-turn*.95-bank)*Math.min(1,dt*3);
   yaw+=turn*.7*dt;
@@ -288,18 +281,19 @@ scene.onBeforeRenderObservable.add(()=>{
  p.z=wrap(p.z+Math.cos(yaw)*Math.cos(pitch)*d);
  if(ground){
   p.y=GY;
-  if(!runway&&speed>60){hit("lowpass",300,3,1.8);toRunway();react(4,3);say("રનવે બહાર! ફરી શરૂ કરો",2.5);}
+  if(!runway&&speed>60){hit("lowpass",300,3,1.8);toRunway();react(4,3);say("Off the runway! Try again",2.5);}
  }else{
   p.y=Math.min(1500,p.y-Math.sin(pitch)*d);
   if(p.y<=GY&&runway&&speed<=320&&pitch<.25&&Math.abs(bank)<.25&&!rolling){
-   ground=true;p.y=GY;landed=true;react(5,4);track("landing");hit("bandpass",2400,1.4,.5);hit("lowpass",120,2.5,.4);say("સરસ લેન્ડિંગ! સ્પીડ − થી બ્રેક",3);
-  }else if(p.y<height(p.x,p.z)+GY){hit("lowpass",300,3,1.8);toRunway();react(4,3);track("flight");say("ક્રેશ! ફરી ઊડો",2.5);}
+   ground=true;p.y=GY;landed=true;react(5,4);track("landing");hit("bandpass",2400,1.4,.5);hit("lowpass",120,2.5,.4);say("Great landing! Hold SPEED − to brake",3);
+  }else if(p.y<height(p.x,p.z)+GY){hit("lowpass",300,3,1.8);toRunway();react(4,3);track("flight");say("Crashed! Try again",2.5);}
  }
  if(hold>0)hold-=dt;else if(ground)face(landed&&speed<1?6:keys.fast?1:0);
  else face(keys.fire?2:!runway&&p.y-height(p.x,p.z)<45?3:0);
  jet.setEnabled(cockpit);spr.setEnabled(!cockpit);
- spr.position.copyFrom(p);spr.rotation.set(pitch*.4,yaw,bank+roll);
+ spr.position.copyFrom(p);spr.position.y+=1.4;spr.rotation.set(pitch*.4,yaw,bank+roll);
  glow.forEach(g=>g.scaling.setAll(keys.fast?1.3+Math.random()*.4:.4+speed/1800));
+ $("go").hidden=!(started&&ground&&!auto&&!landed&&speed<250);
  if(msgTime>0){msgTime-=dt;if(msgTime<=0)$("msg").textContent="";}
  if(started){engineSound();guns(dt,jet.computeWorldMatrix(true));}
  for(const c of clouds){c.position.x=p.x+wrap(c.position.x-p.x);c.position.z=p.z+wrap(c.position.z-p.z);}
@@ -318,7 +312,8 @@ scene.onBeforeRenderObservable.add(()=>{
  $("alt").textContent=Math.round(p.y);$("spd").textContent=Math.round(speed);
 });
 engine.runRenderLoop(()=>scene.render());
-onresize=()=>engine.resize();
+function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
+onresize=fit;fit();
 </script>
 </body>
 </html>
