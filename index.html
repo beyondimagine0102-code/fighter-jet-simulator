@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jet Sim V2</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d2a4a;font-family:system-ui,sans-serif;color:#fff}
+canvas{width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+#hud{position:fixed;top:12px;left:12px;font:700 18px/1.5 system-ui;color:#9dffb0;text-shadow:0 1px 3px #000;pointer-events:none}
+button{border:1px solid #ffffffaa;border-radius:14px;background:#0b1e3399;color:#fff;font-size:20px;font-weight:700;width:58px;height:58px}
+button:active{background:#2b86d1}
+#pad{position:fixed;left:12px;bottom:18px;display:grid;grid-template-columns:repeat(3,58px);gap:4px}
+#act{position:fixed;right:12px;bottom:18px;display:grid;gap:6px}
+#act button{width:84px;height:48px;font-size:14px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#06152699}
+#menu h1{margin:0;font-size:38px}
+#menu button{width:230px}
+#frame{position:fixed;inset:0;pointer-events:none;border:14px solid #101820;border-bottom-width:90px;border-radius:44% 44% 0 0/14% 14% 0 0}
+#msg{position:fixed;top:30%;width:100%;text-align:center;font-size:28px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="frame" hidden></div>
+<div id="hud">ઊંચાઈ <span id="alt">0</span> m<br>સ્પીડ <span id="spd">0</span> km/h</div>
+<div id="pad">
+<span></span><button data-k="up">▲</button><span></span>
+<button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
+</div>
+<div id="act">
+<button id="view">કોકપિટ</button>
+<button data-k="fast">સ્પીડ +</button>
+<button data-k="slow">સ્પીડ −</button>
+<button id="roll">ROLL</button>
+</div>
+<div id="msg"></div>
+<div id="menu">
+<h1>Jet Sim</h1>
+<button id="high">હાઈ ગ્રાફિક્સ</button>
+<button id="low">સ્મૂથ (જૂનો ફોન)</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.0/babylon.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(!window.BABYLON){$("msg").textContent="ઇન્ટરનેટ ચેક કરીને ફરી ખોલો";throw new Error("Babylon missing");}
+const B=BABYLON,V=(x,y,z)=>new B.Vector3(x,y,z),C=(r,g,b)=>new B.Color3(r,g,b);
+const engine=new B.Engine($("c"),true),scene=new B.Scene(engine);
+scene.clearColor=new B.Color4(.66,.80,.93,1);
+scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogDensity=.00035;scene.fogColor=C(.66,.80,.93);
+const cam=new B.FreeCamera("cam",V(0,0,0),scene);cam.minZ=.1;cam.maxZ=12000;cam.fov=1;
+const hemi=new B.HemisphericLight("h",V(0,1,0),scene);hemi.intensity=.65;hemi.groundColor=C(.3,.3,.35);
+new B.DirectionalLight("s",V(-.6,-.7,.4),scene).intensity=1.1;
+
+function mat(r,g,b,spec=.2){const m=new B.StandardMaterial("m",scene);m.diffuseColor=C(r,g,b);m.specularColor=C(spec,spec,spec);m.backFaceCulling=false;m.twoSidedLighting=true;return m;}
+const body=mat(.50,.55,.61,.5),under=mat(.34,.38,.43),dark=mat(.08,.09,.11,.6),white=mat(.85,.87,.9);
+const glass=mat(.25,.35,.45,1);glass.alpha=.35;
+const fire=mat(0,0,0,0);fire.emissiveColor=C(1,.55,.15);fire.alpha=.75;
+
+/* પહાડ: દર P મીટરે નકશો રિપીટ થાય, એટલે ક્યારેય પૂરો ન થાય */
+const P=4000,A=Math.PI*2/P;
+function height(x,z){
+ const n=Math.sin(2*A*x)*Math.cos(3*A*z)+.5*Math.sin(5*A*x+3*A*z+1)+.22*Math.cos(11*A*x-7*A*z)+.1*Math.sin(23*A*x+19*A*z);
+ return n>0?n*n*140:0;
+}
+function makeLand(sub){
+ const g=B.MeshBuilder.CreateGround("g",{width:12000,height:12000,subdivisions:sub,updatable:true},scene);
+ const p=g.getVerticesData("position"),col=[],nor=[];
+ for(let i=0;i<p.length;i+=3){
+  const x=p[i],z=p[i+2],h=height(x,z);p[i+1]=h;
+  const k=.9+.1*Math.sin(x*.07)*Math.sin(z*.05);
+  let c=h<=0?[.10,.28,.45]:h<12?[.55,.50,.33]:h<80?[.14,.30,.16]:h<150?[.36,.30,.24]:[.93,.95,.98];
+  col.push(c[0]*k,c[1]*k,c[2]*k,1);
+ }
+ B.VertexData.ComputeNormals(p,g.getIndices(),nor);
+ g.setVerticesData("position",p);g.setVerticesData("normal",nor);g.setVerticesData("color",col);
+ g.material=mat(1,1,1,0);
+}
+
+/* જેટ મોડલ */
+const jet=new B.TransformNode("jet",scene);
+function add(m,material,x=0,y=0,z=0){m.material=material;m.parent=jet;m.position.set(x,y,z);return m;}
+function tube(len,front,back,material,x,y,z){
+ const m=add(B.MeshBuilder.CreateCylinder("t",{height:len,diameterTop:front,diameterBottom:back,tessellation:16},scene),material,x,y,z);
+ m.rotation.x=Math.PI/2;return m;
+}
+function plate(pts,material){
+ const m=new B.Mesh("p",scene),d=new B.VertexData(),n=[];
+ d.positions=pts.flat();d.indices=[];
+ for(let i=1;i<pts.length-1;i++)d.indices.push(0,i,i+1);
+ B.VertexData.ComputeNormals(d.positions,d.indices,n);d.normals=n;d.applyToMesh(m);
+ return add(m,material);
+}
+tube(7,1.3,1.7,body,0,0,0);
+tube(3,.8,1.3,body,0,0,5);
+tube(2,0,.8,dark,0,0,7.5);
+const canopy=add(B.MeshBuilder.CreateSphere("cp",{diameter:1},scene),glass,0,.75,3);
+canopy.scaling.set(1,1.1,3);
+/* પાયલોટ */
+const pilot=[
+ add(B.MeshBuilder.CreateBox("torso",{width:.55,height:.45,depth:.35},scene),under,0,.7,2.8),
+ add(B.MeshBuilder.CreateSphere("helmet",{diameter:.45},scene),white,0,1.08,2.85),
+ add(B.MeshBuilder.CreateSphere("visor",{diameter:.3},scene),dark,0,1.08,3)
+];
+const flames=[];
+for(const s of [-1,1]){
+ add(B.MeshBuilder.CreateBox("intake",{width:1,height:1,depth:5},scene),body,s*1.15,-.15,-.8);
+ add(B.MeshBuilder.CreateBox("hole",{width:.8,height:.75,depth:.1},scene),dark,s*1.15,-.15,1.73);
+ tube(2.5,1,.85,dark,s*.7,-.1,-4.4);
+ const f=tube(2.6,.65,0,fire,s*.7,-.1,-6.9);flames.push(f);
+ plate([[s*1.5,0,1.5],[s*6.8,0,-2.4],[s*6.8,0,-3.4],[s*1.5,0,-2.8]],body);
+ plate([[s*1.4,0,-3.4],[s*3.8,0,-5.6],[s*3.8,0,-6.3],[s*1.2,0,-5.6]],under);
+ plate([[s*1.2,.3,-2.2],[s*1.8,3.3,-4.8],[s*1.85,3.3,-5.7],[s*1.3,.3,-5]],body);
+ tube(3.4,.6,.6,white,s*2.7,-.7,-1);tube(.9,0,.6,white,s*2.7,-.7,1.15);
+ tube(2.8,.22,.22,white,s*4.6,-.3,-2);tube(.5,0,.22,dark,s*4.6,-.3,-.35);
+}
+
+/* નરમ વાદળ */
+const tex=new B.DynamicTexture("ct",256,scene,true),x2=tex.getContext();
+for(let i=0;i<45;i++){
+ const x=60+Math.random()*136,y=100+Math.random()*60,r=22+Math.random()*30;
+ const g=x2.createRadialGradient(x,y,0,x,y,r);
+ g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(1,"rgba(255,255,255,0)");
+ x2.fillStyle=g;x2.fillRect(x-r,y-r,r*2,r*2);
+}
+tex.update();tex.hasAlpha=true;
+const cm=new B.StandardMaterial("cm",scene);
+cm.diffuseTexture=tex;cm.useAlphaFromDiffuseTexture=true;cm.emissiveColor=C(1,1,1);cm.disableLighting=true;
+const clouds=[];
+function makeClouds(n){
+ for(let i=0;i<n;i++){
+  const c=B.MeshBuilder.CreatePlane("cl",{size:180+Math.random()*260},scene);
+  c.material=cm;c.billboardMode=7;
+  c.position.set(Math.random()*P-P/2,380+Math.random()*450,Math.random()*P-P/2);
+  clouds.push(c);
+ }
+}
+
+const keys={};
+document.querySelectorAll("[data-k]").forEach(b=>{
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=true;};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[b.dataset.k]=false;
+});
+const map={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"fast",s:"slow"};
+onkeydown=e=>{if(map[e.key])keys[map[e.key]]=true;};
+onkeyup=e=>{if(map[e.key])keys[map[e.key]]=false;};
+
+let started=false,cockpit=false,speed=350,pitch=0,yaw=0,bank=0,roll=0,rolling=false,msgTime=0;
+jet.position.set(0,400,0);
+$("roll").onclick=()=>rolling=true;
+$("view").onclick=()=>{
+ cockpit=!cockpit;$("frame").hidden=!cockpit;
+ $("view").textContent=cockpit?"બહારથી":"કોકપિટ";
+ pilot.forEach(m=>m.setEnabled(!cockpit));canopy.setEnabled(!cockpit);
+};
+function start(high){
+ $("menu").hidden=true;started=true;
+ engine.setHardwareScalingLevel(high?1/Math.min(devicePixelRatio,1.8):1.2);
+ makeLand(high?240:140);makeClouds(high?60:25);
+}
+$("high").onclick=()=>start(true);
+$("low").onclick=()=>start(false);
+
+const wrap=v=>((v+P/2)%P+P)%P-P/2;
+scene.onBeforeRenderObservable.add(()=>{
+ const dt=started?Math.min(engine.getDeltaTime()/1000,.05):0,p=jet.position;
+ const up=(keys.up?1:0)-(keys.down?1:0),turn=(keys.right?1:0)-(keys.left?1:0);
+ speed=Math.max(180,Math.min(900,speed+((keys.fast?1:0)-(keys.slow?1:0))*180*dt));
+ pitch+=(-up*.55-pitch)*Math.min(1,dt*2.5);
+ bank+=(-turn*.95-bank)*Math.min(1,dt*3);
+ yaw+=turn*.7*dt;
+ if(rolling){roll+=dt*5;if(roll>=Math.PI*2){roll=0;rolling=false;}}
+ jet.rotation.set(pitch,yaw,bank+roll);
+ const d=speed/3.6*dt;
+ p.x=wrap(p.x+Math.sin(yaw)*Math.cos(pitch)*d);
+ p.z=wrap(p.z+Math.cos(yaw)*Math.cos(pitch)*d);
+ p.y=Math.min(1500,p.y-Math.sin(pitch)*d);
+ if(p.y<height(p.x,p.z)+4){p.y=500;pitch=0;$("msg").textContent="ક્રેશ! ફરી ઊડો";msgTime=2;}
+ if(msgTime>0){msgTime-=dt;if(msgTime<=0)$("msg").textContent="";}
+ for(const c of clouds){c.position.x=p.x+wrap(c.position.x-p.x);c.position.z=p.z+wrap(c.position.z-p.z);}
+ flames.forEach(f=>{f.scaling.y=.3+speed/700+Math.random()*.2;f.position.z=-5.6-f.scaling.y*1.3;});
+ const w=jet.computeWorldMatrix(true),at=(x,y,z)=>B.Vector3.TransformCoordinates(V(x,y,z),w);
+ if(cockpit){
+  cam.position.copyFrom(at(0,1.45,2.9));
+  cam.upVector=B.Vector3.TransformNormal(V(0,1,0),w);
+  cam.setTarget(at(0,1,13));
+ }else{
+  const hx=Math.sin(yaw),hz=Math.cos(yaw);
+  cam.upVector=V(0,1,0);
+  cam.position.set(p.x-hx*23,p.y+6.5,p.z-hz*23);
+  cam.setTarget(V(p.x+hx*6,p.y,p.z+hz*6));
+ }
+ $("alt").textContent=Math.round(p.y);$("spd").textContent=Math.round(speed);
+});
+engine.runRenderLoop(()=>scene.render());
+onresize=()=>engine.resize();
+</script>
+</body>
+</html>
