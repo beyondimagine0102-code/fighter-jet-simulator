@@ -68,7 +68,7 @@ button:active{background:#2b86d1}
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
-<div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
+<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <canvas id="marks"></canvas>
@@ -97,6 +97,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
+<div>Version 11</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <button id="high" hidden>HIGH GRAPHICS</button>
@@ -674,7 +675,7 @@ const burners=glow.map(g=>{const m=B.MeshBuilder.CreatePlane("af",{width:1.3,hei
 
 /* ===== INTRO: pilot walks to the jet, climbs in ===== */
 let intro=0;
-const man=B.MeshBuilder.CreatePlane("man",{width:1.5,height:3},scene),mm=new B.StandardMaterial("mm",scene),mt=new B.DynamicTexture("walk",{width:512,height:1024},scene,true),wc=mt.getContext(),body_=new Image();body_.src="pilot_body.png";
+const man=new B.TransformNode("man",scene),wc=$("walk").getContext("2d"),body_=new Image();body_.src="pilot_body.png";
 const TORSO=[0,0,887,0,887,1010,720,1010,640,930,560,975,390,985,335,1080,0,1080],THIGH=[385,850,615,840,668,1010,705,1230,690,1290,545,1300,495,1160,380,990],SHIN=[540,1200,697,1180,750,1450,780,1580,887,1650,887,1774,640,1774,630,1620,585,1450];
 function part(poly,px,py,x,y,a){wc.save();wc.translate(x,y);wc.rotate(a);wc.translate(-px,-py);wc.beginPath();for(let i=0;i<poly.length;i+=2)wc.lineTo(poly[i],poly[i+1]);wc.clip();wc.drawImage(body_,0,0,887,1774);wc.restore();}
 function walkFrame(t,move){
@@ -682,10 +683,14 @@ function walkFrame(t,move){
  const hy=1690-Math.max(...legs.map(([a,k])=>332*Math.cos(a)+371*Math.cos(k)));
  wc.clearRect(0,0,512,1024);wc.save();wc.translate(10,100);wc.scale(.5,.5);
  for(const [a,k] of legs){part(SHIN,620,1240,500+332*Math.sin(a),hy+332*Math.cos(a),Math.atan2(90,360)-k);part(THIGH,500,930,500,hy,Math.atan2(120,310)-a);}
- part(TORSO,0,0,0,hy-930,0);wc.restore();mt.update();
+ part(TORSO,0,0,0,hy-930,0);wc.restore();
 }
-mt.hasAlpha=true;mm.diffuseTexture=mm.emissiveTexture=mt;mm.disableLighting=true;mm.diffuseColor=C(0,0,0);mm.backFaceCulling=false;mm.opacityTexture=mt;mm.useAlphaFromDiffuseTexture=true;man.alphaIndex=3;
-man.material=mm;man.billboardMode=2;man.scaling.x=-1;
+scene.onAfterRenderObservable.add(()=>{
+ const c=$("walk");c.hidden=!(intro&&intro<6.5);if(c.hidden)return;
+ const vp=new B.Viewport(0,0,innerWidth,innerHeight),at=dy=>B.Vector3.Project(man.position.add(V(0,dy,0)),B.Matrix.Identity(),scene.getTransformMatrix(),vp);
+ const a=at(1.5),b=at(-1.5),h=b.y-a.y;
+ c.style.height=h+"px";c.style.width=h/2+"px";c.style.left=(a.x-h/4)+"px";c.style.top=a.y+"px";
+});
 const props=new B.TransformNode("props",scene);
 for(const y of [.6,1.2,1.8,2.4])box(.5,.08,.6,white,props,-1.1,y,-647);
 for(const [x,z] of [[0,-645],[-1.6,-652],[1.6,-652]]){box(.2,1.6,.2,dark,props,x,1,z);box(.4,.8,.8,dark,props,x,.5,z);}
