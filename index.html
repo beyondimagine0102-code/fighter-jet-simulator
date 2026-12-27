@@ -58,12 +58,13 @@ button:active{background:#2b86d1}
 .intro #ctl,.intro #stick,.intro #base,.intro #knob,.intro #go,.intro #mini,.intro #fuel,.intro #radar,.intro #stat,.intro #hud{display:none}
 #frame{border:0;border-radius:0;overflow:hidden;background:linear-gradient(transparent 87%,#101214 88%)}
 #panel{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:translateY(-12%)}
+#warn{position:fixed;top:42%;width:100%;text-align:center;font-weight:800;font-size:20px;color:#ff5a4a;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
-<div id="mis"></div><div id="sub"></div><button id="skip" hidden>Skip ▶</button>
+<div id="mis"></div><div id="sub"></div><div id="warn"></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <canvas id="marks"></canvas>
@@ -71,6 +72,8 @@ button:active{background:#2b86d1}
 <div id="ui" hidden>
 <div id="stick"></div><div id="base"></div><div id="knob"></div>
 <div id="ctl">
+<button data-k="up" style="left:12px;bottom:268px;background:#1d6fb8cc">▲ UP</button>
+<button data-k="down" style="left:12px;bottom:196px;background:#1d6fb8cc">▼ DOWN</button>
 <button data-k="fire" style="right:14px;bottom:30px;width:92px;height:92px;font-size:18px;background:#a32020cc">FIRE</button>
 <button data-k="msl" style="right:116px;bottom:20px;background:#7a4a08cc">MISSILE</button>
 <button data-k="bomb" style="right:104px;bottom:96px;background:#7a4a08cc">BOMB</button>
@@ -375,7 +378,7 @@ scene.onBeforeRenderObservable.add(()=>{
   const hx=Math.sin(yaw),hz=Math.cos(yaw);
   cam.upVector=V(0,1,0);
   cam.position.set(p.x-hx*23,p.y+6.5,p.z-hz*23);
-  cam.setTarget(V(p.x+hx*6,p.y,p.z+hz*6));
+  cam.setTarget(V(p.x+hx*6,p.y+pitch*7,p.z+hz*6));
  }
  $("alt").textContent=Math.round(p.y);$("spd").textContent=Math.round(speed);
 });
@@ -712,6 +715,16 @@ scene.onBeforeRenderObservable.add(()=>{
  const k=Math.max(0,(speed-180)/720),len=k*4+(keys.fast?1.8:0);
  for(const [m,g] of burners){m.setEnabled(len>.2);const h=len*(.9+Math.random()*.2);m.scaling.set(.7+k*.6,Math.max(.01,h),1);m.position.set(g.position.x,g.position.y-h*.42,-.1);}
  if(cockpit&&started)drawPanel();
+});
+/* ===== NOSE UP / DOWN LOOK + MOUNTAIN WARNING ===== */
+scene.onBeforeRenderObservable.add(()=>{
+ if(!started||view3d||intro){$("warn").textContent="";return;}
+ const p=jet.position,tilt=looping?0:Math.max(-.55,Math.min(.55,pitch));
+ spr.scaling.y=1-tilt*.8;spr.position.y+=-tilt*2.2;
+ let danger=false;
+ if(!ground&&!landing)for(let d=100;d<=600;d+=100)if(height(p.x+Math.sin(yaw)*d,p.z+Math.cos(yaw)*d)+15>p.y-Math.sin(pitch)*d){danger=true;break;}
+ if(danger)talk("Pull up! Mountain ahead!");
+ $("warn").textContent=danger?"⚠ MOUNTAIN! PRESS ▲ UP":!ground&&tilt<-.15?"▲ CLIMBING":!ground&&tilt>.15?"▼ DESCENDING":"";
 });
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
