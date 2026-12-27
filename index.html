@@ -27,6 +27,19 @@ button:active{background:#2b86d1}
 #act2{position:fixed;right:104px;bottom:150px;display:grid;gap:6px}
 #act2 button{width:84px;height:48px;font-size:13px;background:#7a4a08cc}
 #msg{position:fixed;top:30%;width:100%;text-align:center;font-size:28px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none}
+#pilot{top:70px;left:12px;right:auto;width:64px;height:64px}
+#stat{top:152px;white-space:pre-wrap}#radar{top:190px}#go{bottom:46%;z-index:1}
+#marks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#stick{position:fixed;left:0;bottom:0;width:48%;height:52%}
+#base,#knob{position:fixed;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+#base{width:130px;height:130px;border:2px solid #fff8;background:#0b1e3355;left:90px;top:calc(100% - 110px)}
+#knob{width:58px;height:58px;background:#2b86d1cc;left:90px;top:calc(100% - 110px)}
+#ctl button{position:fixed;width:64px;height:64px;border-radius:50%;font-size:12px;padding:0}
+#mini{position:fixed;top:8px;right:8px;width:132px;height:132px;border-radius:50%}
+#mute{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:44px;height:44px}
+#ov{position:fixed;inset:0}
+#back{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:220px;background:#1f8f4e}
+.map3d #ctl,.map3d #stick,.map3d #base,.map3d #knob,.map3d #go,.map3d #mini,.map3d #pilot,.map3d #radar{display:none}
 </style>
 </head>
 <body>
@@ -34,21 +47,25 @@ button:active{background:#2b86d1}
 <div id="frame" hidden></div>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
-<div id="pad">
-<span></span><button data-k="up">▲</button><span></span>
-<button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
+<canvas id="marks"></canvas>
+<div id="ov" hidden><button id="back">Back to game</button></div>
+<div id="ui" hidden>
+<div id="stick"></div><div id="base"></div><div id="knob"></div>
+<div id="ctl">
+<button data-k="fire" style="right:14px;bottom:30px;width:92px;height:92px;font-size:18px;background:#a32020cc">FIRE</button>
+<button data-k="msl" style="right:116px;bottom:20px;background:#7a4a08cc">MISSILE</button>
+<button data-k="bomb" style="right:104px;bottom:96px;background:#7a4a08cc">BOMB</button>
+<button data-k="fast" style="right:14px;bottom:134px;">SPEED +</button>
+<button data-k="slow" style="right:14px;bottom:206px;">SPEED −</button>
+<button id="roll" style="right:92px;bottom:176px;">ROLL</button>
+<button id="loop" style="right:92px;bottom:250px;">LOOP</button>
+<button id="view" style="right:14px;bottom:278px;">COCKPIT</button>
 </div>
-<div id="act">
-<button id="view">COCKPIT</button>
-<button data-k="fast">SPEED +</button>
-<button data-k="slow">SPEED −</button>
-<button id="roll">ROLL</button>
-<button data-k="fire" style="background:#a32020cc">FIRE</button>
+<canvas id="mini" width="264" height="264"></canvas>
 <button id="mute">🔊</button>
 </div>
 <div id="msg"></div>
 <div id="stat"></div><div id="radar"></div><div id="hurt"></div>
-<div id="act2"><button data-k="bomb">BOMB</button><button data-k="msl">MISSILE</button><button id="loop">LOOP</button></div>
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
@@ -244,7 +261,7 @@ const map={b:"bomb",m:"msl"," ":"fire",ArrowUp:"up",ArrowDown:"down",ArrowLeft:"
 onkeydown=e=>{if(map[e.key])keys[map[e.key]]=true;};
 onkeyup=e=>{if(map[e.key])keys[map[e.key]]=false;};
 
-let started=false,cockpit=false,speed=0,ground=true,pitch=0,yaw=0,bank=0,roll=0,rolling=false,msgTime=0;
+let view3d=false,started=false,cockpit=false,speed=0,ground=true,pitch=0,yaw=0,bank=0,roll=0,rolling=false,msgTime=0;
 const GY=2.2;
 jet.position.set(0,GY,-650);
 function toRunway(){looping=0;auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
@@ -258,7 +275,7 @@ $("view").onclick=()=>{
  pilot.forEach(m=>m.setEnabled(!cockpit));canopy.setEnabled(!cockpit);
 };
 function start(high){
- $("menu").hidden=true;started=true;initAudio();track("flight");
+ $("menu").hidden=true;$("ui").hidden=false;started=true;initAudio();track("flight");
  say("Tap TAKE OFF",5);
  engine.setHardwareScalingLevel(high?1/Math.min(devicePixelRatio,1.8):1.2);
  makeLand(high?240:140);makeClouds(high?60:25);
@@ -268,7 +285,7 @@ $("low").onclick=()=>start(false);
 
 const wrap=v=>((v+P/2)%P+P)%P-P/2;
 scene.onBeforeRenderObservable.add(()=>{
- const dt=started?Math.min(engine.getDeltaTime()/1000,.05):0,p=jet.position;
+ const dt=started&&!view3d?Math.min(engine.getDeltaTime()/1000,.05):0,p=jet.position;
  const up=(keys.up?1:0)-(keys.down?1:0),turn=(keys.right?1:0)-(keys.left?1:0);
  const throttle=auto?1:(keys.fast?1:0)-(keys.slow?1:0);
  speed=Math.max(ground?0:180,Math.min(900,speed+throttle*(ground?100:180)*dt));
@@ -340,7 +357,9 @@ function makeFoe(air){
  const a=yaw+(Math.random()-.5)*(air?1.2:1.8),r=(air?700:900)+Math.random()*500;
  const x=wrap(jet.position.x+Math.sin(a)*r),z=wrap(jet.position.z+Math.cos(a)*r);
  n.position.set(x,air?Math.max(height(x,z)+120,jet.position.y+(Math.random()-.5)*80):height(x,z),z);
- e.dir=a+Math.PI;foes.push(e);
+ e.dir=a+Math.PI;n.scaling.setAll(1.7);
+ e.beam=B.MeshBuilder.CreateCylinder("beam",{height:120,diameter:5},scene);e.beam.material=tracer;e.beam.parent=n;e.beam.position.y=75;e.beam.setEnabled(false);
+ foes.push(e);
 }
 const fx=[],foeShots=[],drops=[];
 function explode(pos,size){
@@ -376,7 +395,7 @@ function fireMissile(){
 const marker=B.MeshBuilder.CreateTorus("aim",{diameter:30,thickness:2,tessellation:24},scene);marker.material=tracer;
 
 scene.onBeforeRenderObservable.add(()=>{
- if(!started)return;
+ if(!started||view3d)return;
  const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position;
  if(!ground)flying=true;
  cdB-=dt;cdM-=dt;dodge=rolling||looping>0?1:0;
@@ -412,6 +431,7 @@ scene.onBeforeRenderObservable.add(()=>{
    hit("bandpass",500,.8,.2);
   }
  }
+ for(const e of foes){const g=gap(e.n.position,p);e.n.position.x=p.x+g.x;e.n.position.z=p.z+g.z;}
  for(const s of foeShots){
   s.t-=dt;s.m.position.addInPlace(s.v.scale(dt));
   if(gap(s.m.position,p).length()<12&&s.t>0){s.t=0;if(dodge)score+=20;else hurt(7+level);}
@@ -457,6 +477,68 @@ scene.onBeforeRenderObservable.add(()=>{
   tip=(Math.abs(d)<.25?"▲ AHEAD":d>0?"TURN ▶":"◀ TURN")+"  "+(near.air?"JET":"TANK")+" "+Math.round(nd)+" m";}
  $("radar").textContent=tip;
  $("stat").textContent="LEVEL "+level+"  SCORE "+score+"  HP "+Math.max(0,hp)+"  💣"+bombs+"  🚀"+missiles+"  ENEMY "+foes.length;
+});
+/* ===== TOUCH STICK ===== */
+let sid=null,sx=0,sy=0;
+function place(el,x,y){el.style.left=x+"px";el.style.top=y+"px";}
+function release(){sid=null;keys.up=keys.down=keys.left=keys.right=false;for(const id of ["base","knob"])$(id).style.left=$(id).style.top="";}
+$("stick").onpointerdown=e=>{if(sid!==null)return;sid=e.pointerId;sx=e.clientX;sy=e.clientY;$("stick").setPointerCapture(sid);place($("base"),sx,sy);place($("knob"),sx,sy);};
+$("stick").onpointermove=e=>{if(e.pointerId!==sid)return;
+ let dx=e.clientX-sx,dy=e.clientY-sy;const k=Math.min(1,55/(Math.hypot(dx,dy)||1));dx*=k;dy*=k;place($("knob"),sx+dx,sy+dy);
+ keys.left=dx<-18;keys.right=dx>18;keys.up=dy<-18;keys.down=dy>18;};
+$("stick").onpointerup=$("stick").onpointercancel=e=>{if(e.pointerId===sid)release();};
+
+/* ===== 3D MAP ===== */
+let orbit=0,dist=2400,lastX=null,lastY=0;
+function setMap(on){
+ view3d=on;release();for(const k in keys)keys[k]=false;
+ document.body.classList.toggle("map3d",on);$("ov").hidden=!on;
+ $("frame").hidden=on||!cockpit;scene.fogMode=on?B.Scene.FOGMODE_NONE:B.Scene.FOGMODE_EXP2;
+ orbit=yaw;dist=2400;foes.forEach(e=>e.beam.setEnabled(on));spr.scaling.setAll(on?7:1);
+ say(on?"Drag to rotate and zoom":"",on?3:.1);
+}
+$("mini").onclick=()=>setMap(true);$("back").onclick=()=>setMap(false);
+$("ov").onpointerdown=e=>{lastX=e.clientX;lastY=e.clientY;};
+$("ov").onpointerup=$("ov").onpointercancel=()=>lastX=null;
+$("ov").onpointermove=e=>{if(lastX===null)return;orbit+=(e.clientX-lastX)*.008;dist=Math.max(900,Math.min(3500,dist+(e.clientY-lastY)*6));lastX=e.clientX;lastY=e.clientY;};
+scene.onBeforeRenderObservable.add(()=>{
+ if(!view3d)return;
+ const p=jet.position;jet.setEnabled(false);spr.setEnabled(true);
+ cam.upVector=V(0,1,0);cam.position.set(p.x-Math.sin(orbit)*dist,p.y+dist*.9,p.z-Math.cos(orbit)*dist);cam.setTarget(p.clone());
+});
+
+/* ===== ENEMY MARKERS + MINIMAP ===== */
+const mk=$("marks").getContext("2d"),mn=$("mini").getContext("2d");
+function drawMini(){
+ const p=jet.position,R=132,range=2000;
+ const pt=(g)=>{let x=g.x*Math.cos(yaw)-g.z*Math.sin(yaw),y=g.x*Math.sin(yaw)+g.z*Math.cos(yaw);
+  const k=Math.min(1,range*.9/(Math.hypot(x,y)||1));return [R+x*k*R/range,R-y*k*R/range];};
+ mn.clearRect(0,0,264,264);mn.save();mn.beginPath();mn.arc(R,R,R-3,0,7);mn.fillStyle="#061b10d9";mn.fill();mn.clip();
+ mn.strokeStyle="#9dffb055";mn.lineWidth=2;for(const r of [R/2,R-3]){mn.beginPath();mn.arc(R,R,r,0,7);mn.stroke();}
+ const c=V(wrap(-p.x),0,wrap(-p.z)),a=pt(V(c.x,0,c.z-700)),b=pt(V(c.x,0,c.z+700));
+ mn.strokeStyle="#ccc";mn.lineWidth=6;mn.beginPath();mn.moveTo(...a);mn.lineTo(...b);mn.stroke();
+ for(const e of foes){const [x,y]=pt(gap(e.n.position,p));mn.fillStyle=e.air?"#ff3b30":"#ffb020";
+  if(e.air){mn.beginPath();mn.arc(x,y,9,0,7);mn.fill();}else mn.fillRect(x-8,y-8,16,16);}
+ mn.fillStyle="#fff";mn.beginPath();mn.moveTo(R,R-14);mn.lineTo(R+10,R+10);mn.lineTo(R-10,R+10);mn.fill();
+ mn.restore();mn.fillStyle="#9dffb0";mn.font="700 22px system-ui";mn.textAlign="center";mn.fillText("3D MAP",R,250);
+}
+scene.onAfterRenderObservable.add(()=>{
+ const c=$("marks"),W=innerWidth,H=innerHeight;
+ if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
+ mk.clearRect(0,0,W,H);if(!started)return;drawMini();
+ mk.font="700 13px system-ui";mk.textAlign="center";mk.lineWidth=2.5;
+ const vp=new B.Viewport(0,0,W,H);
+ for(const e of foes){
+  const q=e.n.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),scene.getTransformMatrix(),vp);
+  const text=(e.air?"JET ":"TANK ")+Math.round(gap(q,jet.position).length())+" m";
+  mk.strokeStyle=mk.fillStyle=e.air?"#ff3b30":"#ffb020";
+  if(v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H){mk.strokeRect(s.x-18,s.y-18,36,36);mk.fillText(text,s.x,s.y-24);}
+  else{let dx=v.x,dy=-v.y;if(Math.abs(dx)+Math.abs(dy)<1)dy=1;
+   const k=Math.min((W/2-40)/(Math.abs(dx)||1),(H/2-150)/(Math.abs(dy)||1)),x=W/2+dx*k,y=H/2+dy*k,a=Math.atan2(dy,dx);
+   mk.save();mk.translate(x,y);mk.rotate(a);mk.beginPath();mk.moveTo(16,0);mk.lineTo(-10,-11);mk.lineTo(-10,11);mk.fill();mk.restore();
+   mk.fillText(text,Math.max(40,Math.min(W-40,x)),y+28);}
+ }
+ if(view3d){const s=B.Vector3.Project(jet.position,B.Matrix.Identity(),scene.getTransformMatrix(),vp);mk.fillStyle="#fff";mk.fillText("YOU",s.x,s.y+32);}
 });
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
