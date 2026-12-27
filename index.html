@@ -40,6 +40,10 @@ button:active{background:#2b86d1}
 #ov{position:fixed;inset:0}
 #back{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:220px;background:#1f8f4e}
 .map3d #ctl,.map3d #stick,.map3d #base,.map3d #knob,.map3d #go,.map3d #mini,.map3d #pilot,.map3d #radar{display:none}
+#fuel{position:fixed;left:12px;top:240px;width:24px;height:130px;border:2px solid #fff;border-radius:8px;background:#0008;pointer-events:none}
+#fill{position:absolute;left:0;bottom:0;width:100%;border-radius:5px}
+#fuel b{position:absolute;top:134px;left:-4px;font-size:11px;white-space:nowrap;text-shadow:0 1px 3px #000}
+.map3d #fuel{display:none}
 </style>
 </head>
 <body>
@@ -61,6 +65,8 @@ button:active{background:#2b86d1}
 <button id="loop" style="right:92px;bottom:250px;">LOOP</button>
 <button id="view" style="right:14px;bottom:278px;">COCKPIT</button>
 </div>
+<div id="fuel"><div id="fill"></div><b id="ftxt">FUEL</b></div>
+<button id="land" style="right:92px;bottom:324px;background:#1f8f4ecc">LAND</button>
 <canvas id="mini" width="264" height="264"></canvas>
 <button id="mute">🔊</button>
 </div>
@@ -261,10 +267,10 @@ const map={b:"bomb",m:"msl"," ":"fire",ArrowUp:"up",ArrowDown:"down",ArrowLeft:"
 onkeydown=e=>{if(map[e.key])keys[map[e.key]]=true;};
 onkeyup=e=>{if(map[e.key])keys[map[e.key]]=false;};
 
-let view3d=false,started=false,cockpit=false,speed=0,ground=true,pitch=0,yaw=0,bank=0,roll=0,rolling=false,msgTime=0;
+let fuel=100,landing=0,needBase=false,docked=false,view3d=false,started=false,cockpit=false,speed=0,ground=true,pitch=0,yaw=0,bank=0,roll=0,rolling=false,msgTime=0;
 const GY=2.2;
 jet.position.set(0,GY,-650);
-function toRunway(){looping=0;auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
+function toRunway(){fuel=100;landing=0;docked=false;looping=0;auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
 function say(t,sec){$("msg").textContent=t;msgTime=sec;}
 $("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊";if(au)muted?au.suspend():au.resume();music.muted=muted;};
 document.onvisibilitychange=()=>{if(!au)return;if(document.hidden){au.suspend();music.pause();}else if(!muted){au.resume();music.play().catch(()=>{});}};
@@ -311,7 +317,7 @@ scene.onBeforeRenderObservable.add(()=>{
   p.y=Math.min(1500,p.y-Math.sin(pitch)*d);
   if(p.y<=GY&&runway&&speed<=320&&pitch<.25&&Math.abs(bank)<.25&&!rolling){
    ground=true;p.y=GY;landed=true;react(5,4);track("landing");hit("bandpass",2400,1.4,.5);hit("lowpass",120,2.5,.4);say("Great landing! Hold SPEED − to brake",3);
-  }else if(p.y<height(p.x,p.z)+GY){hit("lowpass",300,3,1.8);toRunway();react(4,3);track("flight");say("Crashed! Try again",2.5);}
+  }else if(!landing&&p.y<height(p.x,p.z)+GY){hit("lowpass",300,3,1.8);toRunway();react(4,3);track("flight");say("Crashed! Try again",2.5);}
  }
  if(hold>0)hold-=dt;else if(ground)face(landed&&speed<1?6:keys.fast?1:0);
  else face(keys.fire?2:!runway&&p.y-height(p.x,p.z)<45?3:0);
@@ -400,7 +406,7 @@ scene.onBeforeRenderObservable.add(()=>{
  if(!ground)flying=true;
  cdB-=dt;cdM-=dt;dodge=rolling||looping>0?1:0;
  flash.intensity*=Math.max(0,1-dt*6);
- if(flying&&!foes.length){
+ if(flying&&!foes.length&&!needBase){
   wait-=dt;
   if(wait<=0){
    const L=LEVELS[(level-1)%LEVELS.length],extra=Math.floor((level-1)/LEVELS.length);
@@ -424,7 +430,7 @@ scene.onBeforeRenderObservable.add(()=>{
    e.n.rotation=V(0,e.dir,-Math.max(-.8,Math.min(.8,diff)));
   }else e.n.rotation=V(0,Math.atan2(g.x,g.z),0);
   e.cd-=dt;
-  if(e.cd<=0&&dist<750&&!ground){
+  if(e.cd<=0&&dist<750&&!ground&&!docked&&!landing){
    e.cd=Math.max(.9,3-level*.25);const m=ball(2.5,tracer);m.position.copyFrom(q);
    const spread=()=>(Math.random()-.5)*40;
    foeShots.push({m,v:g.add(V(spread(),spread(),spread())).normalize().scale(320),t:3});
@@ -464,7 +470,7 @@ scene.onBeforeRenderObservable.add(()=>{
  }
  for(const list of [fx,foeShots,drops])for(let i=list.length-1;i>=0;i--)if(list===fx?list[i].t>=list[i].life:list[i].t<=0)list.splice(i,1);
  const had=foes.length;foes=foes.filter(e=>!e.dead);
- if(had&&!foes.length){score+=level*500;level++;wait=4;say("LEVEL CLEAR!",3);react(5,4);}
+ if(had&&!foes.length){score+=level*500;level++;wait=4;needBase=level%2===1;say(needBase?"LEVEL CLEAR! Press LAND and return to base":"LEVEL CLEAR!",4);react(5,4);}
  /* bomb aim ring */
  marker.setEnabled(!ground&&bombs>0);
  if(!ground){let x=p.x,y=p.y,z=p.z,vy=-Math.sin(pitch)*speed/3.6;const vx=Math.sin(yaw)*speed/3.6,vz=Math.cos(yaw)*speed/3.6;
@@ -519,6 +525,7 @@ function drawMini(){
  mn.strokeStyle="#ccc";mn.lineWidth=6;mn.beginPath();mn.moveTo(...a);mn.lineTo(...b);mn.stroke();
  for(const e of foes){const [x,y]=pt(gap(e.n.position,p));mn.fillStyle=e.air?"#ff3b30":"#ffb020";
   if(e.air){mn.beginPath();mn.arc(x,y,9,0,7);mn.fill();}else mn.fillRect(x-8,y-8,16,16);}
+ if(tanker.isEnabled()){const [x,y]=pt(gap(tanker.position,p));mn.fillStyle="#3db8ff";mn.fillRect(x-11,y-11,22,22);}
  mn.fillStyle="#fff";mn.beginPath();mn.moveTo(R,R-14);mn.lineTo(R+10,R+10);mn.lineTo(R-10,R+10);mn.fill();
  mn.restore();mn.fillStyle="#9dffb0";mn.font="700 22px system-ui";mn.textAlign="center";mn.fillText("3D MAP",R,250);
 }
@@ -538,7 +545,70 @@ scene.onAfterRenderObservable.add(()=>{
    mk.save();mk.translate(x,y);mk.rotate(a);mk.beginPath();mk.moveTo(16,0);mk.lineTo(-10,-11);mk.lineTo(-10,11);mk.fill();mk.restore();
    mk.fillText(text,Math.max(40,Math.min(W-40,x)),y+28);}
  }
+ if(tanker.isEnabled()){const q=tanker.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),scene.getTransformMatrix(),vp);
+  const on=v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H,g=gap(q,jet.position),a=Math.atan2(g.x,g.z)-yaw;mk.fillStyle="#3db8ff";
+  mk.fillText("TANKER "+Math.round(g.length())+" m"+(on?"":Math.sin(a)>0?" ▶":" ◀"),on?s.x:W/2,on?s.y-30:230);}
  if(view3d){const s=B.Vector3.Project(jet.position,B.Matrix.Identity(),scene.getTransformMatrix(),vp);mk.fillStyle="#fff";mk.fillText("YOU",s.x,s.y+32);}
+});
+/* ===== FUEL, TANKER, LANDING ===== */
+const tanker=new B.TransformNode("tanker",scene);let tyaw=0;
+box(7,7,52,white,tanker);box(64,1,9,body,tanker,0,0,0);box(24,.8,5,body,tanker,0,1,-24);box(1,11,7,body,tanker,0,8,-24);
+for(const x of [-22,-12,12,22])box(3,3,8,dark,tanker,x,-2,2);
+box(.8,.8,28,boomMat,tanker,0,-6,-36);
+tanker.setEnabled(false);
+$("land").onclick=()=>{if(ground)return;landing=landing?0:1;docked=false;say(landing?"Auto landing. Move the stick to cancel":"Auto landing off",3);};
+scene.onBeforeRenderObservable.add(()=>{
+ if(!started||view3d)return;
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position;
+ const stick=keys.up||keys.down||keys.left||keys.right;
+ if(!ground)fuel=Math.max(0,fuel-dt*(keys.fast?1.2:.6));
+ /* tanker */
+ if(!ground&&!landing&&fuel<35&&!tanker.isEnabled()){
+  tyaw=yaw;tanker.position.set(p.x+Math.sin(yaw)*500,Math.max(500,p.y),p.z+Math.cos(yaw)*500);tanker.setEnabled(true);
+  say("Low fuel! Fly to the blue TANKER",4);hit("bandpass",1000,2,.5);
+ }
+ if(tanker.isEnabled()){
+  const t=tanker.position,hx=Math.sin(tyaw),hz=Math.cos(tyaw),near=gap(t,p).length();
+  t.x+=hx*(near>250?45:80)*dt;t.z+=hz*(near>250?45:80)*dt;
+  const g=gap(t,p);t.x=p.x+g.x;t.z=p.z+g.z;tanker.rotation.y=tyaw;
+  if(!ground&&!landing&&fuel<99&&!stick&&near<220)docked=true;
+  if(stick)docked=false;
+  if(docked){
+   const k=Math.min(1,dt*2);p.x+=(t.x-hx*55-p.x)*k;p.y+=(t.y-10-p.y)*k;p.z+=(t.z-hz*55-p.z)*k;
+   yaw=tyaw;pitch=bank=0;speed=288;
+   if(gap(t,p).length()<90){fuel=Math.min(100,fuel+dt*15);say("Refueling "+Math.round(fuel)+"%",.3);}
+   if(fuel>=100){docked=false;say("Tank full!",2);}
+  }
+  if(!docked&&(fuel>=99||ground))tanker.setEnabled(false);
+ }
+ /* empty tank: glide down */
+ if(!ground&&fuel<=0&&!docked){speed=Math.max(200,speed-60*dt);p.y-=18*dt;say("NO FUEL! Press LAND",.3);if(keys.fast)keys.fast=false;}
+ /* auto landing: runway repeats every P metres */
+ if(landing){
+  if(stick||ground){landing=0;}
+  else{
+   const rx=p.x-wrap(p.x),rz=p.z-wrap(p.z);
+   if(landing===1&&Math.hypot(wrap(p.x),wrap(p.z+1500))<90)landing=2;
+   const tx=rx,tz=landing===1?rz-1500:p.z+180;
+   const want=Math.atan2(landing===1?wrap(tx-p.x):-wrap(p.x),landing===1?wrap(tz-p.z):180);
+   const diff=Math.atan2(Math.sin(want-yaw),Math.cos(want-yaw));
+   yaw+=Math.max(-1.2*dt,Math.min(1.2*dt,diff));pitch=bank=0;speed=landing===1?420:290;
+   if(landing===1)p.y+=(Math.max(160,height(p.x,p.z)+60)-p.y)*Math.min(1,dt*2);
+   else{const left=-500-wrap(p.z);p.y+=(GY+Math.max(0,Math.min(1,left/1000))*158-p.y)*Math.min(1,dt*5);
+    if(left<=0){landing=0;ground=true;landed=true;p.x=rx;p.y=GY;yaw=0;track("landing");hit("lowpass",120,2.5,.4);say("Touchdown!",2);}}
+  }
+ }
+ /* on the runway: brake, then refuel, repair, rearm */
+ if(ground&&landed){
+  speed=Math.max(0,speed-90*dt);
+  if(speed<1){
+   fuel=Math.min(100,fuel+dt*25);say("Base: refueling "+Math.round(fuel)+"%",.3);
+   if(fuel>=100){resupply();needBase=false;landed=false;flying=false;jet.position.set(p.x-wrap(p.x),GY,p.z-wrap(p.z)-650);yaw=0;say("Ready! Tap TAKE OFF",4);}
+  }
+ }
+ $("fill").style.height=fuel+"%";$("fill").style.background=fuel>35?"#35d46a":fuel>15?"#ffb020":"#ff3b30";
+ $("ftxt").textContent="FUEL "+Math.ceil(fuel);
+ $("land").hidden=ground;
 });
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
