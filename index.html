@@ -44,6 +44,10 @@ button:active{background:#2b86d1}
 #fill{position:absolute;left:0;bottom:0;width:100%;border-radius:5px}
 #fuel b{position:absolute;top:134px;left:-4px;font-size:11px;white-space:nowrap;text-shadow:0 1px 3px #000}
 .map3d #fuel{display:none}
+#jets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu #jets button{width:150px;height:96px;font-size:13px;padding:4px}
+#jets img{width:100%;height:60px;object-fit:contain;display:block;pointer-events:none}
+#menu #jets button.on{border:3px solid #9dffb0;background:#1f8f4e99}
 </style>
 </head>
 <body>
@@ -76,6 +80,7 @@ button:active{background:#2b86d1}
 <div id="menu">
 <h1>Jet Combat</h1>
 <button id="tap">TAP TO START</button>
+<div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <button id="high" hidden>HIGH GRAPHICS</button>
 <button id="low" hidden>SMOOTH (OLD PHONE)</button>
 </div>
@@ -251,12 +256,19 @@ pm.diffuseTexture=pt;pm.emissiveTexture=pt;pm.useAlphaFromDiffuseTexture=true;pm
 pm.diffuseColor=C(0,0,0);spr.material=pm;
 const glow=[-1.35,1.35].map(x=>{const g=B.MeshBuilder.CreateDisc("gl",{radius:.5,tessellation:20},scene);g.material=fire;g.parent=spr;g.position.set(x,-2.35,-.05);return g;});
 
+/* jet choice: texture file and nozzle position for each */
+const JETS=[["jet.png",1.35,-2.35],["jet2.png",.86,-2.13],["jet3.png",1.11,-1.46],["jet4.png",1.01,-1.45]];
+document.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{
+ const [file,x,y]=JETS[b.dataset.j],t=new B.Texture(file,scene);t.hasAlpha=true;pm.diffuseTexture=pm.emissiveTexture=t;
+ glow.forEach((g,i)=>g.position.set(i?x:-x,y,-.05));
+ document.querySelectorAll("[data-j]").forEach(o=>o.classList.toggle("on",o===b));
+});
 let hold=0,landed=false,auto=false,climb=0,looping=0;
 $("loop").onclick=()=>{if(!ground&&!looping&&jet.position.y>height(jet.position.x,jet.position.z)+100){looping=Math.PI*2;hit("lowpass",600,2,1.5);}};
 $("go").onclick=()=>{auto=true;};
 function face(i){$("pilot").style.backgroundPosition=(i*100/6)+"% 0";}
 function react(i,t){face(i);hold=t;}
-$("tap").onclick=()=>{$("tap").hidden=true;$("high").hidden=$("low").hidden=false;track("menu");};
+$("tap").onclick=()=>{$("tap").hidden=true;$("jets").hidden=$("high").hidden=$("low").hidden=false;track("menu");};
 
 const keys={};
 document.querySelectorAll("[data-k]").forEach(b=>{
