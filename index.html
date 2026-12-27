@@ -56,11 +56,13 @@ button:active{background:#2b86d1}
 #frame{border-bottom-width:0}
 #skip{position:fixed;right:16px;top:45%;width:100px;z-index:1}
 .intro #ctl,.intro #stick,.intro #base,.intro #knob,.intro #go,.intro #mini,.intro #fuel,.intro #radar,.intro #stat,.intro #hud{display:none}
+#frame{border:0;border-radius:0;overflow:hidden;background:linear-gradient(transparent 87%,#101214 88%)}
+#panel{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:translateY(-12%)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="frame" hidden><canvas id="panel" width="390" height="270"></canvas></div>
+<div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
 <div id="mis"></div><div id="sub"></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
@@ -352,7 +354,7 @@ scene.onBeforeRenderObservable.add(()=>{
  }
  if(hold>0)hold-=dt;else if(ground)face(landed&&speed<1?6:keys.fast?1:0);
  else face(keys.fire?2:!runway&&p.y-height(p.x,p.z)<45?3:0);
- jet.setEnabled(cockpit);spr.setEnabled(!cockpit);
+ jet.setEnabled(false);spr.setEnabled(!cockpit);
  spr.position.copyFrom(p);spr.position.y+=1.4;spr.rotation.set(looping?pitch:pitch*.4,yaw,bank+roll);
  glow.forEach(g=>g.scaling.setAll(keys.fast?1.3+Math.random()*.4:.4+speed/1800));
  $("go").hidden=!(started&&ground&&!auto&&!landed&&speed<250);
@@ -364,7 +366,7 @@ scene.onBeforeRenderObservable.add(()=>{
  if(cockpit){
   cam.position.copyFrom(at(0,1.45,2.9));
   cam.upVector=B.Vector3.TransformNormal(V(0,1,0),w);
-  cam.setTarget(at(0,1,13));
+  cam.setTarget(at(0,-2.4,13));
  }else{
   const hx=Math.sin(yaw),hz=Math.cos(yaw);
   cam.upVector=V(0,1,0);
@@ -658,9 +660,9 @@ const burners=glow.map(g=>{const m=B.MeshBuilder.CreatePlane("af",{width:1.3,hei
 
 /* ===== INTRO: pilot walks to the jet, climbs in ===== */
 let intro=0;
-const man=new B.TransformNode("man",scene),suit=mat(.25,.32,.18),skin=mat(.75,.52,.38);
-box(.5,.8,.35,suit,man,0,1.25);box(.34,.34,.34,skin,man,0,1.85);box(.42,.2,.42,white,man,0,2.08);
-const legs=[-.14,.14].map(x=>box(.2,.85,.22,suit,man,x,.45));
+const man=B.MeshBuilder.CreatePlane("man",{width:1.5,height:3},scene),mm=new B.StandardMaterial("mm",scene),mt=new B.Texture("pilot_body.png",scene);
+mt.hasAlpha=true;mm.diffuseTexture=mm.emissiveTexture=mt;mm.disableLighting=true;mm.diffuseColor=C(0,0,0);mm.backFaceCulling=false;mm.transparencyMode=1;
+man.material=mm;man.billboardMode=2;man.scaling.x=-1;
 const props=new B.TransformNode("props",scene);
 for(const y of [.6,1.2,1.8,2.4])box(.5,.08,.6,white,props,-1.1,y,-647);
 for(const [x,z] of [[0,-645],[-1.6,-652],[1.6,-652]]){box(.2,1.6,.2,dark,props,x,1,z);box(.4,.8,.8,dark,props,x,.5,z);}
@@ -680,8 +682,8 @@ scene.onBeforeRenderObservable.add(()=>{
  if(!intro)return;
  const old=intro;intro+=Math.min(engine.getDeltaTime()/1000,.05);
  const walk=Math.min(1,intro/4),up=Math.max(0,Math.min(1,(intro-4)/2.5));
- man.position.set(-12+walk*10.4+up*1.6,up*2.2,-647-up*.2);man.rotation.y=Math.PI/2;
- legs.forEach((l,i)=>l.rotation.x=walk<1?Math.sin(intro*9+i*Math.PI)*.6:0);
+ const step=walk<1?Math.abs(Math.sin(intro*7)):0;
+ man.position.set(-11+walk*9.4+up*1.6,1.9+step*.12+up*2,-647-up*.2);man.rotation.z=walk<1?Math.sin(intro*7)*.03:0;
  if(old<6.5&&intro>=6.5){man.setEnabled(false);pilot.forEach(m=>m.setEnabled(true));talk("I am strapped in. Canopy closed. Radio check.");}
  jet.setEnabled(true);spr.setEnabled(false);
  cam.upVector=V(0,1,0);cam.position.set(-15+intro*.4,4.5,-636);cam.setTarget(V(-2,2,-649));
@@ -689,18 +691,16 @@ scene.onBeforeRenderObservable.add(()=>{
 });
 
 /* ===== COCKPIT PANEL ===== */
-const cp=$("panel").getContext("2d");
-function screen(x,y,w,h,title,value){cp.fillStyle="#04140c";cp.fillRect(x,y,w,h);cp.strokeStyle="#777";cp.strokeRect(x,y,w,h);
- cp.fillStyle="#6f9";cp.font="11px system-ui";cp.fillText(title,x+w/2,y+14);cp.font="700 18px system-ui";cp.fillText(value,x+w/2,y+38);}
+const cp=$("panel").getContext("2d"),cimg=new Image();cimg.src="cockpit.png";
 function drawPanel(){
- cp.clearRect(0,0,390,270);cp.textAlign="center";
- cp.fillStyle="#20262d";cp.beginPath();cp.moveTo(0,70);cp.quadraticCurveTo(195,-10,390,70);cp.lineTo(390,270);cp.lineTo(0,270);cp.fill();
- cp.drawImage($("mini"),130,44,130,130);
- screen(14,80,100,50,"SPEED km/h",Math.round(speed));screen(276,80,100,50,"ALT m",Math.round(jet.position.y));
- screen(14,140,100,50,"FUEL %",Math.ceil(fuel));screen(276,140,100,50,"WEAPONS",bombs+" / "+missiles);
- const on=$("pilot").classList.contains("talk");screen(130,184,130,46,"COMM RADIO 243.0",on?"● TX":"○ RX");
- for(let i=0;i<22;i++){const x=16+(i%11)*34,y=238+Math.floor(i/11)*18;cp.fillStyle="#111";cp.fillRect(x,y,26,13);
-  cp.fillStyle=["#3d6","#fb2","#f43","#9ab"][i%4];cp.fillRect(x+4,y+3,(i+(on?1:0))%3?7:18,6);}
+ cp.clearRect(0,0,941,1672);cp.drawImage(cimg,0,0,941,1672);cp.textAlign="center";
+ cp.drawImage($("mini"),0,0,264,230,392,940,160,160);
+ const read=(x,t,a,t2,b)=>{cp.fillStyle="#04140c";cp.fillRect(x,990,110,110);cp.fillStyle="#6f9";
+  cp.font="16px system-ui";cp.fillText(t,x+55,1010);cp.fillText(t2,x+55,1064);cp.font="700 28px system-ui";cp.fillText(a,x+55,1040);cp.fillText(b,x+55,1094);};
+ read(208,"SPEED",Math.round(speed),"ALT m",Math.round(jet.position.y));
+ read(625,"FUEL %",Math.ceil(fuel),"BOMB / MSL",bombs+" / "+missiles);
+ const on=$("pilot").classList.contains("talk");cp.fillStyle="#04140c";cp.fillRect(392,1110,160,30);
+ cp.fillStyle=on?"#ffd23f":"#6f9";cp.font="700 20px system-ui";cp.fillText(on?"● RADIO TX":"○ RADIO RX",472,1132);
 }
 scene.onBeforeRenderObservable.add(()=>{
  const i=(level-1)%NAMES.length;
