@@ -63,12 +63,20 @@ button:active{background:#2b86d1}
 #fuelbox button{width:150px;height:62px;font-size:14px}
 #nav{position:fixed;top:46%;width:100%;text-align:center;font-weight:800;font-size:16px;color:#3db8ff;text-shadow:0 1px 4px #000;pointer-events:none}
 .map3d #fuelbox,.map3d #nav,.intro #fuelbox{display:none}
+#menu{overflow-y:auto;gap:8px}#menu #bases button{width:150px;height:84px;font-size:13px;padding:4px}#bases img{width:100%;height:50px;object-fit:cover;display:block;pointer-events:none}
+#menu #bases button.on{border:3px solid #9dffb0;background:#1f8f4e99}
+#brief{position:fixed;left:8%;right:8%;top:50%;padding:12px;border:2px solid #ffd23f;border-radius:12px;background:#000c;text-align:center;line-height:1.7;pointer-events:none;z-index:1}
+#radio{position:fixed;top:62px;left:50%;transform:translateX(-50%);width:66px;height:44px;font-size:12px;background:#a35a00}
+#calls{position:fixed;left:15%;right:15%;top:30%;display:grid;gap:8px;z-index:2}#calls button{width:100%;height:52px;font-size:14px;background:#0b1e33ee}
+.map3d #radio,.map3d #brief,.intro #radio{display:none}
+#bcam{position:fixed;left:55%;top:37%;width:42%;height:20%;border:2px solid #ffd23f;pointer-events:none;font:800 12px system-ui;color:#ffd23f;padding:2px 6px;text-shadow:0 1px 3px #000}
+.map3d #bcam,.map3d #turn{display:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
-<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
+<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="brief" hidden></div><div id="calls" hidden><button data-c="may">🚨 MAYDAY (emergency landing)</button><button data-c="fuel">⛽ Request fuel tanker</button><button data-c="where">📍 Where is the enemy?</button><button data-c="x">Close</button></div><div id="bcam" hidden>💣 BOMB CAM</div><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <canvas id="marks"></canvas>
@@ -76,6 +84,7 @@ button:active{background:#2b86d1}
 <div id="ui" hidden>
 <div id="stick"></div><div id="base"></div><div id="knob"></div>
 <div id="ctl">
+<button id="turn" style="left:88px;bottom:232px;background:#8a2bb8cc">🔄 TURN<br>TO ENEMY</button>
 <button data-k="up" style="left:12px;bottom:268px;background:#1d6fb8cc">▲ UP</button>
 <button data-k="down" style="left:12px;bottom:196px;background:#1d6fb8cc">▼ DOWN</button>
 <button data-k="fire" style="right:14px;bottom:30px;width:92px;height:92px;font-size:18px;background:#a32020cc">FIRE</button>
@@ -90,6 +99,7 @@ button:active{background:#2b86d1}
 <div id="fuel"><div id="fill"></div><b id="ftxt">FUEL</b></div>
 <button id="land" style="right:92px;bottom:324px;background:#1f8f4ecc">LAND</button>
 <canvas id="mini" width="264" height="264"></canvas>
+<button id="radio">📻 RADIO</button>
 <button id="mute">🔊</button>
 </div>
 <div id="msg"></div>
@@ -97,9 +107,10 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 11</div>
+<div>Version 13</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
+<div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
 <button id="high" hidden>HIGH GRAPHICS</button>
 <button id="low" hidden>SMOOTH (OLD PHONE)</button>
 </div>
@@ -134,7 +145,7 @@ function makeLand(sub){
   const x=p[i],z=p[i+2],h=height(x,z);p[i+1]=h;
   const k=.9+.1*Math.sin(x*.07)*Math.sin(z*.05);
   let c=h<=0?[.10,.28,.45]:h<12?[.55,.50,.33]:h<80?[.14,.30,.16]:h<150?[.36,.30,.24]:[.93,.95,.98];
-  if(Math.abs(((x+6000)%P)-2000)<150&&Math.abs(((z+6000)%P)-2000)<800)c=[.22,.34,.18];
+  if(Math.abs(((x+6000)%P)-2000)<150&&Math.abs(((z+6000)%P)-2000)<800&&!sea)c=[.22,.34,.18];
   col.push(c[0]*k,c[1]*k,c[2]*k,1);
  }
  B.VertexData.ComputeNormals(p,g.getIndices(),nor);
@@ -149,6 +160,14 @@ for(const ox of [-P,0,P])for(const oz of [-P,0,P]){
  for(let z=-660;z<=660;z+=60){const d=B.MeshBuilder.CreateGround("d",{width:1.5,height:25},scene);d.material=line;d.position.set(ox,.6,oz+z);}
 }
 
+let sea=false;const ship=[];
+for(const ox of [-P,0,P])for(const oz of [-P,0,P]){const n=new B.TransformNode("cv",scene);n.position.set(ox,0,oz);ship.push(n);
+ const part=(w,h,d,c,x,y,z)=>{const m=B.MeshBuilder.CreateBox("c",{width:w,height:h,depth:d},scene);m.material=mat(c,c,c+.03,0);m.parent=n;m.position.set(x,y,z);};
+ part(96,.3,1460,.27,0,.15,0);for(const x of [-48,48])part(2,1.5,1460,.55,x,.7,0);
+ for(const z of [-560,200]){part(14,22,50,.4,39,11,z);part(9,8,24,.5,39,26,z);part(1,24,1,.2,39,42,z);}
+ for(let z=-640;z<600;z+=45){part(3,2,12,.6,-37,2,z);part(11,.4,4,.6,-37,2,z-2);}
+ n.setEnabled(false);}
+document.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>{sea=b.dataset.b==="1";ship.forEach(n=>n.setEnabled(sea));document.querySelectorAll("[data-b]").forEach(o=>o.classList.toggle("on",o===b));});
 let au,out,eng,whine,turb,burn,wind,wheels,noise,muted=false;
 const music=new Audio("menu.mp3");music.loop=true;music.volume=.35;let cur="menu";
 const theme=new Audio("intro.mp3");theme.preload="auto";let themeOn=false;
@@ -291,7 +310,7 @@ $("loop").onclick=()=>{if(!ground&&!looping&&jet.position.y>height(jet.position.
 $("go").onclick=()=>{auto=true;};
 function face(i){$("pilot").style.backgroundPosition=(i*100/6)+"% 0";}
 function react(i,t){face(i);hold=t;}
-$("tap").onclick=()=>{$("tap").hidden=true;$("jets").hidden=$("high").hidden=$("low").hidden=false;track("menu");};
+$("tap").onclick=()=>{$("tap").hidden=true;$("bases").hidden=$("jets").hidden=$("high").hidden=$("low").hidden=false;track("menu");};
 
 const keys={};
 document.querySelectorAll("[data-k]").forEach(b=>{
@@ -343,7 +362,7 @@ scene.onBeforeRenderObservable.add(()=>{
  const runway=Math.abs(wrap(p.x))<26&&Math.abs(wrap(p.z))<710;
  if(ground){
   pitch=bank=0;yaw+=turn*.35*dt*Math.min(1,speed/80);
-  if(speed>=250&&(keys.up||auto)){ground=false;climb=auto?14:0;auto=false;landed=false;react(1,3);track("flight");pitch=-.15;}
+  if(speed>=250&&(keys.up||auto)){ground=false;climb=auto?14:0;auto=false;landed=false;react(1,3);setCockpit(false);track("flight");pitch=-.15;}
  }else{
   let target=-up*.55;if(climb>0){climb-=dt;if(!up)target=-.45;}if(p.y<90)target=Math.min(target,.18);
   if(looping>0){looping-=dt*1.8;pitch=looping>0?looping-Math.PI*2:0;looping=Math.max(0,looping);}else pitch+=(target-pitch)*Math.min(1,dt*2.5);
@@ -389,31 +408,36 @@ scene.onBeforeRenderObservable.add(()=>{
 });
 
 /* ===== COMBAT ===== */
-const LEVELS=[[1,0],[0,3],[2,2],[3,3],[4,4],[5,6]];
+const LEVELS=[["jet","tank","tank"],["tank","tank","tank","jet"],["radar","tank","jet"],["ship","tank"],["jet","jet","tank","tank"],["ship","radar","jet","jet","jet"]];
 let level=1,score=0,hp=100,bombs=12,missiles=6,foes=[],flying=false,wait=2,cdB=0,cdM=0,dodge=0;
 const flash=new B.PointLight("fl",V(0,0,0),scene);flash.intensity=0;flash.range=600;
 const red=mat(.55,.08,.06,.5),olive=mat(.24,.27,.13),boomMat=mat(0,0,0,0),tracer=mat(0,0,0,0),smoke=mat(.12,.12,.12,0);
 boomMat.emissiveColor=C(1,.5,.08);tracer.emissiveColor=C(1,.15,.1);
 function box(w,h,d,m,parent,x=0,y=0,z=0){const o=B.MeshBuilder.CreateBox("x",{width:w,height:h,depth:d},scene);o.material=m;o.parent=parent;o.position.set(x,y,z);return o;}
 function ball(d,m){const o=B.MeshBuilder.CreateSphere("o",{diameter:d,segments:8},scene);o.material=m;return o;}
-function makeFoe(air){
- const n=new B.TransformNode("foe",scene),e={n,air,hp:air?5:4,cd:2+Math.random()*2};
+function makeFoe(kind){
+ const air=kind==="jet",n=new B.TransformNode("foe",scene),e={n,air,kind,hp:{jet:5,tank:4,radar:8,ship:14}[kind],cd:2+Math.random()*2};
  if(air){
   box(2,1.6,13,red,n);box(15,.3,3.5,red,n,0,0,-1.5);box(7,.3,2,dark,n,0,0,-5.5);
   box(.3,3,2.5,dark,n,-1.6,1.6,-5);box(.3,3,2.5,dark,n,1.6,1.6,-5);box(1.2,.8,.5,boomMat,n,0,0,-6.8);
- }else{
-  box(12,4,18,olive,n,0,2,0);box(7,3,8,olive,n,0,5.5,0);box(1.2,1.2,12,dark,n,0,6,8);
-  box(1,18,1,boomMat,n,0,20,0);
- }
+ }else if(kind==="tank"){box(12,4,18,olive,n,0,2,0);box(7,3,8,olive,n,0,5.5,0);box(1.2,1.2,12,dark,n,0,6,8);}
+ else if(kind==="radar"){box(20,6,20,olive,n,0,3,0);box(3,16,3,dark,n,0,14,0);box(22,12,2,white,n,0,26,0).rotation.x=-.4;}
+ else{box(14,7,60,body,n,0,3.5,0);box(9,9,16,under,n,0,11,-6);box(1,14,1,dark,n,0,22,-6);box(3,3,9,dark,n,0,8.5,18);}
  const a=yaw+(Math.random()-.5)*(air?1.2:1.8),r=(air?700:900)+Math.random()*500;
  const x=wrap(jet.position.x+Math.sin(a)*r),z=wrap(jet.position.z+Math.cos(a)*r);
- n.position.set(x,air?Math.max(height(x,z)+120,jet.position.y+(Math.random()-.5)*80):height(x,z),z);
+let sx=x,sz=z;if(kind==="ship")for(let i=0;i<300&&height(sx,sz)>0;i++){sx=wrap(x+(Math.random()-.5)*1400);sz=wrap(z+(Math.random()-.5)*1400);}
+if(!air&&kind!=="ship")for(let i=0;i<300&&height(sx,sz)<=0;i++){sx=wrap(x+(Math.random()-.5)*900);sz=wrap(z+(Math.random()-.5)*900);}
+ n.position.set(sx,air?Math.max(height(x,z)+120,jet.position.y+(Math.random()-.5)*80):height(sx,sz),sz);
  e.dir=a+Math.PI;n.scaling.setAll(1.7);
  e.beam=B.MeshBuilder.CreateCylinder("beam",{height:120,diameter:5},scene);e.beam.material=tracer;e.beam.parent=n;e.beam.position.y=75;e.beam.setEnabled(false);
  foes.push(e);
 }
 const fx=[],foeShots=[],drops=[];
+ function boom(){if(!au||muted)return;const o=au.createOscillator(),g=au.createGain(),t=au.currentTime;o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(28,t+1.2);g.gain.setValueAtTime(3,t);g.gain.exponentialRampToValueAtTime(.001,t+1.4);o.connect(g);g.connect(out);o.start(t);o.stop(t+1.5);}
 function explode(pos,size){
+ boom();
+ if(pos.y<=height(pos.x,pos.z)+20)for(let i=0;i<22;i++){const fire_=i<10,s=ball(size/(fire_?4:5),fire_?boomMat:smoke);s.position.copyFrom(pos);s.position.y+=Math.random()*10;
+  const a=Math.random()*7,r=fire_?45:12;fx.push({m:s,t:0,life:fire_?1.6:3+Math.random()*2,size:fire_?1.5:.8,v:V(Math.cos(a)*r,fire_?20+Math.random()*30:25+i*2,Math.sin(a)*r)});}
  const m=ball(1,boomMat);m.position.copyFrom(pos);fx.push({m,t:0,life:.8,size,v:V(0,0,0)});
  for(let i=0;i<12;i++){const s=ball(size/(i<6?9:5),i<6?boomMat:smoke);s.position.copyFrom(pos);
   fx.push({m:s,t:0,life:1+Math.random(),size:0,v:V(Math.random()*80-40,Math.random()*60,Math.random()*80-40)});}
@@ -442,7 +466,8 @@ function fireMissile(){
  const f=V(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
  let target=null,best=.5;
  for(const e of foes){const g=gap(e.n.position,jet.position),c=B.Vector3.Dot(g.normalizeToNew(),f);if(c>best&&g.length()<1800){best=c;target=e;}}
- drops.push({m,v:f.scale(350),target,t:6});hit("bandpass",900,3,1.4);
+ if(!target){let d=1800;for(const e of foes){const l=gap(e.n.position,jet.position).length();if(l<d){d=l;target=e;}}}
+ drops.push({m,v:f.scale(350),target,t:8});hit("bandpass",900,3,1.4);
 }
 const marker=B.MeshBuilder.CreateTorus("aim",{diameter:30,thickness:2,tessellation:24},scene);marker.material=tracer;
 
@@ -456,8 +481,7 @@ scene.onBeforeRenderObservable.add(()=>{
   wait-=dt;
   if(wait<=0){
    const L=LEVELS[(level-1)%LEVELS.length],extra=Math.floor((level-1)/LEVELS.length);
-   for(let i=0;i<L[0]+extra;i++)makeFoe(true);
-   for(let i=0;i<L[1]+extra;i++)makeFoe(false);
+   L.forEach(makeFoe);for(let i=0;i<extra;i++)makeFoe("jet");brief();
    resupply();say("MISSION "+level+" STARTED",3);talk("Command, I have "+target()+" on radar. Engaging.");hit("bandpass",1000,2,.5);
   }
  }
@@ -526,7 +550,7 @@ scene.onBeforeRenderObservable.add(()=>{
  let near=null,nd=1e9;for(const e of foes){const d=gap(e.n.position,p).length();if(d<nd){nd=d;near=e;}}
  let tip="";
  if(near){const g=gap(near.n.position,p),a=Math.atan2(g.x,g.z)-yaw,d=Math.atan2(Math.sin(a),Math.cos(a));
-  tip=(Math.abs(d)<.25?"▲ AHEAD":d>0?"TURN ▶":"◀ TURN")+"  "+(near.air?"JET":"TANK")+" "+Math.round(nd)+" m";}
+  tip=(Math.abs(d)<.25?"▲ AHEAD":d>0?"TURN ▶":"◀ TURN")+"  "+"ENEMY "+near.kind.toUpperCase()+" "+Math.round(nd)+" m";}
  $("radar").textContent=tip;
  $("stat").textContent="LEVEL "+level+"  SCORE "+score+"  HP "+Math.max(0,hp)+"  💣"+bombs+"  🚀"+missiles+"  ENEMY "+foes.length;
 });
@@ -585,19 +609,19 @@ scene.onAfterRenderObservable.add(()=>{
  mk.font="700 13px system-ui";mk.textAlign="center";mk.lineWidth=2.5;
  const vp=new B.Viewport(0,0,W,H);
  for(const e of foes){
-  const q=e.n.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),scene.getTransformMatrix(),vp);
-  const text=(e.air?"JET ":"TANK ")+Math.round(gap(q,jet.position).length())+" m";
+  const q=e.n.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),vp);
+  const text=("ENEMY "+e.kind.toUpperCase()+" ")+Math.round(gap(q,jet.position).length())+" m";
   mk.strokeStyle=mk.fillStyle=e.air?"#ff3b30":"#ffb020";
   if(v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H){mk.strokeRect(s.x-18,s.y-18,36,36);mk.fillText(text,s.x,s.y-24);}
   else{let dx=v.x,dy=-v.y;if(Math.abs(dx)+Math.abs(dy)<1)dy=1;
-   const k=Math.min((W/2-40)/(Math.abs(dx)||1),(H/2-150)/(Math.abs(dy)||1)),x=W/2+dx*k,y=H/2+dy*k,a=Math.atan2(dy,dx);
+   const k=Math.min((W/2-60)/(Math.abs(dx)||1),(dy>0?H*.12:H/2-190)/(Math.abs(dy)||1)),x=W/2+dx*k,y=H/2+dy*k,a=Math.atan2(dy,dx);
    mk.save();mk.translate(x,y);mk.rotate(a);mk.beginPath();mk.moveTo(16,0);mk.lineTo(-10,-11);mk.lineTo(-10,11);mk.fill();mk.restore();
    mk.fillText(text,Math.max(40,Math.min(W-40,x)),y+28);}
  }
- if(tanker.isEnabled()){const q=tanker.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),scene.getTransformMatrix(),vp);
+ if(tanker.isEnabled()){const q=tanker.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),vp);
   const on=v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H,g=gap(q,jet.position),a=Math.atan2(g.x,g.z)-yaw;mk.fillStyle="#3db8ff";
   mk.fillText("TANKER "+Math.round(g.length())+" m"+(on?"":Math.sin(a)>0?" ▶":" ◀"),on?s.x:W/2,on?s.y-30:230);}
- if(view3d){const s=B.Vector3.Project(jet.position,B.Matrix.Identity(),scene.getTransformMatrix(),vp);mk.fillStyle="#fff";mk.fillText("YOU",s.x,s.y+32);}
+ if(view3d){const s=B.Vector3.Project(jet.position,B.Matrix.Identity(),cam.getTransformationMatrix(),vp);mk.fillStyle="#fff";mk.fillText("YOU",s.x,s.y+32);}
 });
 /* ===== FUEL, TANKER, LANDING ===== */
 const tanker=new B.TransformNode("tanker",scene);let tyaw=0;
@@ -660,10 +684,15 @@ scene.onBeforeRenderObservable.add(()=>{
  $("land").hidden=ground;
 });
 /* ===== MISSIONS ===== */
-function target(){const i=(level-1)%LEVELS.length,x=Math.floor((level-1)/LEVELS.length),j=LEVELS[i][0]+x,t=LEVELS[i][1]+x;
- return [j?j+" enemy jet"+(j>1?"s":""):"",t?t+" tank"+(t>1?"s":""):""].filter(Boolean).join(" and ");}
-const NAMES=["Intercept","Tank Hunter","Sky Shield","Iron Storm","Red Zone","Final Strike"];
-
+const LABEL={jet:"enemy jet",tank:"enemy tank",radar:"radar station",ship:"enemy warship"};
+function target(){const n={};(foes.length?foes.map(e=>e.kind):LEVELS[(level-1)%LEVELS.length]).forEach(k=>n[k]=(n[k]||0)+1);
+ return Object.keys(n).map(k=>n[k]+" "+LABEL[k]+(n[k]>1?"s":"")).join(", ");}
+const NAMES=["Air Intercept","Tank Strike","Destroy the Radar","Sink the Warship","Battlefield","Final Strike"];
+function brief(){
+ const i=(level-1)%NAMES.length,air=LEVELS[i].every(k=>k==="jet");
+ $("brief").innerHTML="<b>MISSION "+level+": "+NAMES[i]+"</b><br>Destroy "+target()+"<br>"+(air?"Use FIRE or MISSILE":"Use BOMB or MISSILE");
+ $("brief").hidden=false;setTimeout(()=>$("brief").hidden=true,6000);
+}
 /* ===== AFTERBURNER ===== */
 const ft=new B.DynamicTexture("ft",{width:64,height:128},scene,true),fc=ft.getContext();
 const gr=fc.createRadialGradient(32,20,2,32,40,88);
@@ -686,8 +715,8 @@ function walkFrame(t,move){
  part(TORSO,0,0,0,hy-930,0);wc.restore();
 }
 scene.onAfterRenderObservable.add(()=>{
- const c=$("walk");c.hidden=!(intro&&intro<6.5);if(c.hidden)return;
- const vp=new B.Viewport(0,0,innerWidth,innerHeight),at=dy=>B.Vector3.Project(man.position.add(V(0,dy,0)),B.Matrix.Identity(),scene.getTransformMatrix(),vp);
+ const c=$("walk");c.hidden=!(intro&&intro<9.5);if(c.hidden)return;
+ const vp=new B.Viewport(0,0,innerWidth,innerHeight),at=dy=>B.Vector3.Project(man.position.add(V(0,dy,0)),B.Matrix.Identity(),cam.getTransformationMatrix(),vp);
  const a=at(1.5),b=at(-1.5),h=b.y-a.y;
  c.style.height=h+"px";c.style.width=h/2+"px";c.style.left=(a.x-h/4)+"px";c.style.top=a.y+"px";
 });
@@ -702,20 +731,21 @@ function startIntro(){
 }
 function endIntro(){
  intro=0;document.body.classList.remove("intro");$("skip").hidden=true;
- man.setEnabled(false);props.setEnabled(false);setCockpit(true);auto=true;
+ man.setEnabled(false);props.setEnabled(false);setCockpit(false);auto=true;
  talk("Systems online. Tower, Falcon One is taking off.");
 }
 $("skip").onclick=endIntro;
 scene.onBeforeRenderObservable.add(()=>{
  if(!intro)return;
  const old=intro;intro+=Math.min(engine.getDeltaTime()/1000,.05);
- const walk=Math.min(1,intro/4),up=Math.max(0,Math.min(1,(intro-4)/2.5));
+ const walk=Math.min(1,intro/4),up=Math.max(0,Math.min(1,(intro-4)/5.5));
  man.position.set(-11+walk*9.4+up*1.6,1.9+up*2,-647-up*.2);
- if(intro<6.5&&body_.complete&&body_.naturalWidth)walkFrame(walk<1?walk*9.4/1.94*Math.PI*2:up*12,walk<1?1:up<1?.8:.1);
- if(old<6.5&&intro>=6.5){man.setEnabled(false);pilot.forEach(m=>m.setEnabled(true));talk("I am strapped in. Canopy closed. Radio check.");}
+ if(intro<9.5&&body_.complete&&body_.naturalWidth)walkFrame(walk<1?walk*9.4/1.94*Math.PI*2:up*8,walk<1?1:up<1?.8:.1);
+ if(old<4&&intro>=4)talk("Climbing into the cockpit.");
+ if(old<9.5&&intro>=9.5){man.setEnabled(false);pilot.forEach(m=>m.setEnabled(true));talk("I am strapped in. Canopy closed. Radio check.");}
  jet.setEnabled(true);spr.setEnabled(false);
  cam.upVector=V(0,1,0);cam.position.set(man.position.x-1.2,2.7,-640.8);cam.setTarget(V(man.position.x+.3,man.position.y,-647));
- if(intro>10)endIntro();
+ if(intro>13)endIntro();
 });
 
 /* ===== COCKPIT PANEL ===== */
@@ -762,6 +792,49 @@ scene.onBeforeRenderObservable.add(()=>{
  else if(fly&&landing){const g=V(-wrap(p.x),0,-500-wrap(p.z));t="🛬 LANDING AT BASE "+Math.round(g.length())+" m "+arrow(g);}
  else if(fly&&(fuel<45||needBase)){const g=V(-wrap(p.x),0,-wrap(p.z));t="BASE (ground) "+Math.round(g.length())+" m "+arrow(g);}
  $("nav").textContent=t;
+});
+/* ===== RADIO + WHO IS WHO ===== */
+$("radio").onclick=()=>$("calls").hidden=!$("calls").hidden;
+document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{
+ $("calls").hidden=true;const c=b.dataset.c,tower=t=>setTimeout(()=>talk("Tower: "+t),3200);
+ if(c==="x")return;
+ if(ground){talk("Tower, Falcon One, radio check.");tower("Loud and clear. You may take off.");return;}
+ if(c==="may"){docked=false;tanker.setEnabled(false);landing=1;talk("Mayday, mayday! Falcon One, emergency landing.");tower("Copy Falcon One. Runway is clear.");}
+ else if(c==="fuel"){$("air").onclick();tower("Tanker is on the way.");}
+ else{let n=null,d=1e9;for(const e of foes){const l=gap(e.n.position,jet.position).length();if(l<d){d=l;n=e;}}
+  talk("Tower, where is the enemy?");tower(n?LABEL[n.kind]+", "+Math.round(d)+" meters, "+arrow(gap(n.n.position,jet.position)).slice(2):"Sky is clear.");}
+});
+scene.onAfterRenderObservable.add(()=>{
+ if(!started||intro||cockpit||view3d)return;
+ const s=B.Vector3.Project(jet.position.add(V(0,6.5,0)),B.Matrix.Identity(),cam.getTransformationMatrix(),new B.Viewport(0,0,innerWidth,innerHeight));
+ mk.fillStyle="#4dff88";mk.font="800 15px system-ui";mk.fillText("YOU ▼",s.x,s.y);
+});
+/* ===== TURN BACK TO ENEMY ===== */
+let turning=0;
+$("turn").onclick=()=>{if(!ground&&foes.length){turning=5;landing=0;docked=false;talk("Coming around.");}};
+scene.onBeforeRenderObservable.add(()=>{
+ if(turning<=0||view3d||intro)return;
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position;let n=null,d=1e9;
+ for(const e of foes){const l=gap(e.n.position,p).length();if(l<d){d=l;n=e;}}
+ turning-=dt;
+ if(!n||ground||keys.left||keys.right){turning=0;return;}
+ const g=gap(n.n.position,p),a=Math.atan2(g.x,g.z)-yaw,diff=Math.atan2(Math.sin(a),Math.cos(a));
+ yaw+=Math.max(-2*dt,Math.min(2*dt,diff));
+ if(n.air&&!keys.up&&!keys.down)p.y+=Math.max(-60*dt,Math.min(60*dt,g.y));
+ if(Math.abs(diff)<.06){turning=0;say("Enemy ahead. FIRE!",2);}
+});
+
+/* ===== BOMB CAMERA (small window) ===== */
+const bcam=new B.FreeCamera("bomb",V(0,0,0),scene);bcam.maxZ=12000;bcam.viewport=new B.Viewport(.55,.43,.42,.2);
+let hold_=0;const spot=V(0,0,0);
+scene.activeCamera=cam;
+scene.onAfterAnimationsObservable.add(()=>{
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),b=drops.find(d=>d.bomb&&d.t>0);
+ if(b){spot.copyFrom(b.m.position);hold_=3;}else if(!view3d)hold_-=dt;
+ const show=hold_>0&&!view3d&&!intro&&!ground;
+ $("bcam").hidden=!show;
+ if(show){bcam.position.set(spot.x-Math.sin(yaw)*120,Math.max(spot.y+60,height(spot.x,spot.z)+110),spot.z-Math.cos(yaw)*120);bcam.setTarget(spot.clone());scene.activeCameras=[cam,bcam];}
+ else if(scene.activeCameras.length){scene.activeCameras=[];scene.activeCamera=cam;}
 });
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
