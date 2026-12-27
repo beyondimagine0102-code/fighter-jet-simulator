@@ -48,11 +48,20 @@ button:active{background:#2b86d1}
 #menu #jets button{width:150px;height:96px;font-size:13px;padding:4px}
 #jets img{width:100%;height:60px;object-fit:contain;display:block;pointer-events:none}
 #menu #jets button.on{border:3px solid #9dffb0;background:#1f8f4e99}
+#pilot{width:96px;height:96px}#pilot.talk{border-color:#ffd23f;box-shadow:0 0 16px #ffd23f}
+#fuel{top:262px}#stat{top:196px;font-size:12px}#radar{top:218px;font-size:15px}
+#mis,#sub{position:fixed;left:0;width:100%;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000;font-weight:800}
+#mis{top:174px;font-size:13px;color:#7fe3ff}#sub{top:36%;font-size:15px;color:#ffe9a0;padding:0 16px}
+#panel{position:absolute;left:0;bottom:0;width:100%;height:34%}
+#frame{border-bottom-width:0}
+#skip{position:fixed;right:16px;top:45%;width:100px;z-index:1}
+.intro #ctl,.intro #stick,.intro #base,.intro #knob,.intro #go,.intro #mini,.intro #fuel,.intro #radar,.intro #stat,.intro #hud{display:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="frame" hidden></div>
+<div id="frame" hidden><canvas id="panel" width="390" height="270"></canvas></div>
+<div id="mis"></div><div id="sub"></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <canvas id="marks"></canvas>
@@ -283,18 +292,28 @@ let fuel=100,landing=0,needBase=false,docked=false,view3d=false,started=false,co
 const GY=2.2;
 jet.position.set(0,GY,-650);
 function toRunway(){fuel=100;landing=0;docked=false;looping=0;auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
-function say(t,sec){$("msg").textContent=t;msgTime=sec;}
+function say(t,sec){$("msg").textContent=t;msgTime=sec;const v=VOICE.find(v=>t.startsWith(v[0]));if(v)talk(v[1]);}
+const VOICE=[["LEVEL CLEAR! Press","All targets destroyed. Returning to base."],["LEVEL CLEAR","All targets destroyed. Good job!"],["Low fuel","Fuel is low. Heading to the tanker."],["Tank full","Tank is full. Back to the fight."],["NO FUEL","Mayday! Engine flame out!"],["Auto landing.","Tower, requesting landing."],["Touchdown","Touchdown. Smooth landing."],["Great landing","Touchdown. Smooth landing."],["Ready","Jet is ready. Let's go again."],["Crashed","Mayday! Mayday!"],["Shot down","I'm hit! Ejecting!"]];
+let lastLine="",lastAt=0,subT=0;
+function talk(line){
+ const now=Date.now();if(line===lastLine&&now-lastAt<8000)return;lastLine=line;lastAt=now;
+ $("sub").textContent="🎙 "+line;clearTimeout(subT);subT=setTimeout(()=>{$("sub").textContent="";$("pilot").classList.remove("talk");},3500);
+ $("pilot").classList.add("talk");hit("bandpass",2200,.5,.15);
+ if(muted||!window.speechSynthesis)return;
+ const u=new SpeechSynthesisUtterance(line);u.lang="en-US";u.pitch=.8;u.rate=1.05;
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+}
 $("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊";if(au)muted?au.suspend():au.resume();music.muted=muted;};
 document.onvisibilitychange=()=>{if(!au)return;if(document.hidden){au.suspend();music.pause();}else if(!muted){au.resume();music.play().catch(()=>{});}};
 $("roll").onclick=()=>{if(!ground)rolling=true;};
-$("view").onclick=()=>{
- cockpit=!cockpit;$("frame").hidden=!cockpit;
- $("view").textContent=cockpit?"OUTSIDE":"COCKPIT";
- pilot.forEach(m=>m.setEnabled(!cockpit));canopy.setEnabled(!cockpit);
-};
+function setCockpit(on){
+ cockpit=on;$("frame").hidden=!on;$("view").textContent=on?"OUTSIDE":"COCKPIT";
+ pilot.forEach(m=>m.setEnabled(!on));canopy.setEnabled(!on);
+}
+$("view").onclick=()=>setCockpit(!cockpit);
 function start(high){
  $("menu").hidden=true;$("ui").hidden=false;started=true;initAudio();track("flight");
- say("Tap TAKE OFF",5);
+ startIntro();
  engine.setHardwareScalingLevel(high?1/Math.min(devicePixelRatio,1.8):1.2);
  makeLand(high?240:140);makeClouds(high?60:25);
 }
@@ -303,7 +322,7 @@ $("low").onclick=()=>start(false);
 
 const wrap=v=>((v+P/2)%P+P)%P-P/2;
 scene.onBeforeRenderObservable.add(()=>{
- const dt=started&&!view3d?Math.min(engine.getDeltaTime()/1000,.05):0,p=jet.position;
+ const dt=started&&!view3d&&!intro?Math.min(engine.getDeltaTime()/1000,.05):0,p=jet.position;
  const up=(keys.up?1:0)-(keys.down?1:0),turn=(keys.right?1:0)-(keys.left?1:0);
  const throttle=auto?1:(keys.fast?1:0)-(keys.slow?1:0);
  speed=Math.max(ground?0:180,Math.min(900,speed+throttle*(ground?100:180)*dt));
@@ -390,9 +409,10 @@ function explode(pos,size){
 const gap=(a,b)=>V(wrap(a.x-b.x),a.y-b.y,wrap(a.z-b.z));
 function damageFoe(e,d){
  e.hp-=d;hit("bandpass",2500,.7,.08);
- if(e.hp<=0&&!e.dead){e.dead=true;explode(e.n.position,e.air?30:55);score+=e.air?200:150;e.n.dispose();react(5,1.5);}
+ if(e.hp<=0&&!e.dead){e.dead=true;talk(e.air?"Splash one! Enemy jet down.":"Target destroyed!");explode(e.n.position,e.air?30:55);score+=e.air?200:150;e.n.dispose();react(5,1.5);}
 }
 function hurt(d){
+ talk("I am taking fire!");
  hp-=d;$("hurt").style.opacity=.55;setTimeout(()=>$("hurt").style.opacity=0,150);react(3,1);hit("lowpass",800,2,.25);
  if(hp<=0){explode(jet.position,40);react(4,3);clearFoes();toRunway();track("flight");say("Shot down! Retry level "+level,3);resupply();flying=false;}
 }
@@ -413,7 +433,7 @@ function fireMissile(){
 const marker=B.MeshBuilder.CreateTorus("aim",{diameter:30,thickness:2,tessellation:24},scene);marker.material=tracer;
 
 scene.onBeforeRenderObservable.add(()=>{
- if(!started||view3d)return;
+ if(!started||view3d||intro)return;
  const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position;
  if(!ground)flying=true;
  cdB-=dt;cdM-=dt;dodge=rolling||looping>0?1:0;
@@ -424,7 +444,7 @@ scene.onBeforeRenderObservable.add(()=>{
    const L=LEVELS[(level-1)%LEVELS.length],extra=Math.floor((level-1)/LEVELS.length);
    for(let i=0;i<L[0]+extra;i++)makeFoe(true);
    for(let i=0;i<L[1]+extra;i++)makeFoe(false);
-   resupply();say("LEVEL "+level+": destroy all enemies",3);hit("bandpass",1000,2,.5);
+   resupply();say("MISSION "+level+" STARTED",3);talk("Command, I have "+target()+" on radar. Engaging.");hit("bandpass",1000,2,.5);
   }
  }
  if(keys.bomb&&cdB<=0&&bombs>0&&!ground){bombs--;cdB=.6;dropBomb();}
@@ -621,6 +641,73 @@ scene.onBeforeRenderObservable.add(()=>{
  $("fill").style.height=fuel+"%";$("fill").style.background=fuel>35?"#35d46a":fuel>15?"#ffb020":"#ff3b30";
  $("ftxt").textContent="FUEL "+Math.ceil(fuel);
  $("land").hidden=ground;
+});
+/* ===== MISSIONS ===== */
+function target(){const i=(level-1)%LEVELS.length,x=Math.floor((level-1)/LEVELS.length),j=LEVELS[i][0]+x,t=LEVELS[i][1]+x;
+ return [j?j+" enemy jet"+(j>1?"s":""):"",t?t+" tank"+(t>1?"s":""):""].filter(Boolean).join(" and ");}
+const NAMES=["Intercept","Tank Hunter","Sky Shield","Iron Storm","Red Zone","Final Strike"];
+
+/* ===== AFTERBURNER ===== */
+const ft=new B.DynamicTexture("ft",{width:64,height:128},scene,true),fc=ft.getContext();
+const gr=fc.createRadialGradient(32,20,2,32,40,88);
+[[0,"rgba(255,255,255,1)"],[.2,"rgba(255,230,90,1)"],[.5,"rgba(255,110,20,.8)"],[1,"rgba(120,60,255,0)"]].forEach(c=>gr.addColorStop(c[0],c[1]));
+fc.fillStyle=gr;fc.beginPath();fc.moveTo(10,14);fc.quadraticCurveTo(32,-6,54,14);fc.quadraticCurveTo(48,70,32,128);fc.quadraticCurveTo(16,70,10,14);fc.fill();ft.update();ft.hasAlpha=true;
+const fm=new B.StandardMaterial("fm",scene);fm.emissiveTexture=fm.opacityTexture=ft;fm.disableLighting=true;fm.backFaceCulling=false;
+spr.alphaIndex=1;
+const burners=glow.map(g=>{const m=B.MeshBuilder.CreatePlane("af",{width:1.3,height:1},scene);m.material=fm;m.parent=spr;m.alphaIndex=2;return [m,g];});
+
+/* ===== INTRO: pilot walks to the jet, climbs in ===== */
+let intro=0;
+const man=new B.TransformNode("man",scene),suit=mat(.25,.32,.18),skin=mat(.75,.52,.38);
+box(.5,.8,.35,suit,man,0,1.25);box(.34,.34,.34,skin,man,0,1.85);box(.42,.2,.42,white,man,0,2.08);
+const legs=[-.14,.14].map(x=>box(.2,.85,.22,suit,man,x,.45));
+const props=new B.TransformNode("props",scene);
+for(const y of [.6,1.2,1.8,2.4])box(.5,.08,.6,white,props,-1.1,y,-647);
+for(const [x,z] of [[0,-645],[-1.6,-652],[1.6,-652]]){box(.2,1.6,.2,dark,props,x,1,z);box(.4,.8,.8,dark,props,x,.5,z);}
+man.setEnabled(false);props.setEnabled(false);
+function startIntro(){
+ intro=.001;document.body.classList.add("intro");$("skip").hidden=false;
+ man.setEnabled(true);props.setEnabled(true);pilot.forEach(m=>m.setEnabled(false));
+ talk("This is Falcon One. Walking to my jet.");
+}
+function endIntro(){
+ intro=0;document.body.classList.remove("intro");$("skip").hidden=true;
+ man.setEnabled(false);props.setEnabled(false);setCockpit(true);auto=true;
+ talk("Systems online. Tower, Falcon One is taking off.");
+}
+$("skip").onclick=endIntro;
+scene.onBeforeRenderObservable.add(()=>{
+ if(!intro)return;
+ const old=intro;intro+=Math.min(engine.getDeltaTime()/1000,.05);
+ const walk=Math.min(1,intro/4),up=Math.max(0,Math.min(1,(intro-4)/2.5));
+ man.position.set(-12+walk*10.4+up*1.6,up*2.2,-647-up*.2);man.rotation.y=Math.PI/2;
+ legs.forEach((l,i)=>l.rotation.x=walk<1?Math.sin(intro*9+i*Math.PI)*.6:0);
+ if(old<6.5&&intro>=6.5){man.setEnabled(false);pilot.forEach(m=>m.setEnabled(true));talk("I am strapped in. Canopy closed. Radio check.");}
+ jet.setEnabled(true);spr.setEnabled(false);
+ cam.upVector=V(0,1,0);cam.position.set(-15+intro*.4,4.5,-636);cam.setTarget(V(-2,2,-649));
+ if(intro>10)endIntro();
+});
+
+/* ===== COCKPIT PANEL ===== */
+const cp=$("panel").getContext("2d");
+function screen(x,y,w,h,title,value){cp.fillStyle="#04140c";cp.fillRect(x,y,w,h);cp.strokeStyle="#777";cp.strokeRect(x,y,w,h);
+ cp.fillStyle="#6f9";cp.font="11px system-ui";cp.fillText(title,x+w/2,y+14);cp.font="700 18px system-ui";cp.fillText(value,x+w/2,y+38);}
+function drawPanel(){
+ cp.clearRect(0,0,390,270);cp.textAlign="center";
+ cp.fillStyle="#20262d";cp.beginPath();cp.moveTo(0,70);cp.quadraticCurveTo(195,-10,390,70);cp.lineTo(390,270);cp.lineTo(0,270);cp.fill();
+ cp.drawImage($("mini"),130,44,130,130);
+ screen(14,80,100,50,"SPEED km/h",Math.round(speed));screen(276,80,100,50,"ALT m",Math.round(jet.position.y));
+ screen(14,140,100,50,"FUEL %",Math.ceil(fuel));screen(276,140,100,50,"WEAPONS",bombs+" / "+missiles);
+ const on=$("pilot").classList.contains("talk");screen(130,184,130,46,"COMM RADIO 243.0",on?"● TX":"○ RX");
+ for(let i=0;i<22;i++){const x=16+(i%11)*34,y=238+Math.floor(i/11)*18;cp.fillStyle="#111";cp.fillRect(x,y,26,13);
+  cp.fillStyle=["#3d6","#fb2","#f43","#9ab"][i%4];cp.fillRect(x+4,y+3,(i+(on?1:0))%3?7:18,6);}
+}
+scene.onBeforeRenderObservable.add(()=>{
+ const i=(level-1)%NAMES.length;
+ $("mis").textContent=started&&!intro?"MISSION "+level+": "+NAMES[i]+" | "+(needBase?"Return to base":"Destroy "+target()):"";
+ const k=Math.max(0,(speed-180)/720),len=k*4+(keys.fast?1.8:0);
+ for(const [m,g] of burners){m.setEnabled(len>.2);const h=len*(.9+Math.random()*.2);m.scaling.set(.7+k*.6,Math.max(.01,h),1);m.position.set(g.position.x,g.position.y-h*.42,-.1);}
+ if(cockpit&&started)drawPanel();
 });
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
