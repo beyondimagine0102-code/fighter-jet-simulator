@@ -1039,19 +1039,53 @@ scene.onAfterRenderObservable.add(()=>{
 });
 
 /* ===== JETS CANNOT PASS THROUGH EACH OTHER ===== */
-let bumpCd=0;
+let bumpCd=0;const kick=V(0,0,0);
+// collision size (enemy + our jet): side, up, length
+const HULL={jet:[34,15,46],boss:[63,22,54]};
+function contact(a,b,h,dir){ // a,b = our jet relative to enemy: last frame, now
+ const c=Math.cos(dir),s=Math.sin(dir);
+ const loc=g=>[(g.x*c-g.z*s)/h[0],g.y/h[1],(g.x*s+g.z*c)/h[2]];
+ const P=loc(a),Q=loc(b),D=[Q[0]-P[0],Q[1]-P[1],Q[2]-P[2]],dot=(u,w)=>u[0]*w[0]+u[1]*w[1]+u[2]*w[2];
+ const A=dot(D,D),Bq=2*dot(P,D),Cq=dot(P,P)-1;let hitAt=null;
+ if(Cq<=0)hitAt=Q;
+ else if(A>1e-9){const disc=Bq*Bq-4*A*Cq;if(disc>=0){const t=(-Bq-Math.sqrt(disc))/(2*A);if(t>=0&&t<=1)hitAt=P.map((v,i)=>v+D[i]*t);}}
+ if(!hitAt)return null;
+ let len=Math.hypot(...hitAt);if(len<.05){hitAt=[0,1,0];len=1;}
+ const x=hitAt[0]/len*h[0]*1.03,y=hitAt[1]/len*h[1]*1.03,z=hitAt[2]/len*h[2]*1.03;
+ return V(x*c+z*s,y,-x*s+z*c); // where our jet must be, relative to enemy
+}
 scene.onBeforeRenderObservable.add(()=>{
- if(!started||view3d||intro||ground)return;
- bumpCd-=Math.min(engine.getDeltaTime()/1000,.05);
+ if(!started||view3d||intro)return;
+ if(ground){kick.set(0,0,0);for(const e of foes)e.rel=null;return;}
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position,fade=Math.exp(-3*dt);
+ bumpCd-=dt;
+ p.addInPlace(kick.scale(dt));kick.scaleInPlace(fade);
  for(const e of foes){
-  if(!e.air)continue;
-  const p=jet.position,g=gap(e.n.position,p),d=g.length(),min=e.kind==="boss"?60:38;
-  if(d>=min)continue;
-  const n=d>.1?g.scale(1/d):V(1,0,0);
-  e.n.position.copyFrom(p.add(n.scale(min+4)));e.dir=Math.atan2(n.x,n.z);
-  p.addInPlace(n.scale(-8));p.y=Math.max(p.y,height(p.x,p.z)+30);
-  if(bumpCd<=0){bumpCd=1.5;explode(p.add(n.scale(min/2)),18);say("COLLISION!",2);talk("Collision! I hit the enemy jet!");damageFoe(e,10);hurt(30);}
-  break;
+  if(!e.air||e.dead)continue;
+  if(e.kick){e.n.position.addInPlace(e.kick.scale(dt));e.kick.scaleInPlace(fade);}
+  const q=e.n.position;let g=gap(p,q);
+  // enemy pilot climbs or dives to avoid a head-on crash
+  const d=g.length();
+  if(d<170&&Math.sin(e.dir)*g.x+Math.cos(e.dir)*g.z>0)q.y+=(g.y>0?-1:1)*(e.kind==="boss"?8:22)*dt;
+  q.y=Math.max(q.y,height(q.x,q.z)+60);g=gap(p,q);
+  const prev=e.rel&&g.subtract(e.rel).length()<80?e.rel:g;
+  const out=contact(prev,g,HULL[e.kind],e.dir);
+  if(out){
+   const n=out.clone().normalize(),boss=e.kind==="boss";
+   p.addInPlace(out.subtract(g));
+   kick.copyFrom(n.scale(boss?70:50));           // our jet bounces back
+   e.kick=n.scale(boss?-8:-40);e.away=2.5;       // enemy is pushed the other way
+   if(p.y<height(p.x,p.z)+30){p.y=height(p.x,p.z)+30;q.y=Math.max(q.y,p.y-out.y);}
+   g=gap(p,q);
+   if(bumpCd<=0){bumpCd=1.5;explode(p.subtract(n.scale(out.length()/2)),18);say("COLLISION!",2);talk("Collision! I hit the enemy jet!");damageFoe(e,10);hurt(30);}
+  }
+  e.rel=g;
+ }
+ // enemy jets also keep apart from each other
+ const air=foes.filter(e=>e.air&&!e.dead);
+ for(let i=0;i<air.length;i++)for(let j=i+1;j<air.length;j++){
+  const g=gap(air[i].n.position,air[j].n.position),d=g.length(),min=air[i].kind==="boss"||air[j].kind==="boss"?110:60;
+  if(d<min){const m=(d>.1?g.scale(1/d):V(1,0,0)).scale((min-d)/2);air[i].n.position.addInPlace(m);air[j].n.position.subtractInPlace(m);}
  }
 });
 /* ===== ATTACK WHOEVER FIRED ===== */
