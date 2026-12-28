@@ -128,7 +128,9 @@ button:active{background:#2b86d1}
 #ctl [data-k=bomb]::before{content:"💣"}#ctl [data-k=msl]::before{content:"🚀"}
 #roll::before{content:"↻"}#loop::before{content:"➰"}
 #roll{background:#007c91!important}
-</style></head>
+</style>
+<style>#ctl [data-k=up],#ctl [data-k=down],#turn,#loop,#atk{display:none!important}
+#tgt::before{content:"🎯";display:block;font-size:20px}</style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
@@ -141,7 +143,7 @@ button:active{background:#2b86d1}
 <div id="stick"></div><div id="base"></div><div id="knob"></div>
 <div id="ctl">
 <button id="atk" hidden style="left:88px;bottom:308px;background:#e01010">🎯 ATTACK<br>SHOOTER</button>
-<button id="tgt" style="right:176px;bottom:96px;background:#0a7d5cdd">NEXT<br>TARGET</button>
+<button id="tgt" style="right:176px;bottom:96px;background:#0a7d5cdd">TARGET</button>
 <button id="flare" style="right:166px;bottom:162px;background:#d46a00dd">FLARE<br>6</button>
 <button id="turn" style="left:88px;bottom:232px;background:#8a2bb8cc">🔄 TURN<br>TO ENEMY</button>
 <button data-k="up" style="left:12px;bottom:268px;background:#1d6fb8cc">▲ UP</button>
@@ -166,7 +168,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 23</div>
+<div>Version 24</div>
 <div id="lang">Instructions: <button data-l="en">English</button> <button data-l="hi">हिन्दी</button></div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
@@ -174,9 +176,12 @@ button:active{background:#2b86d1}
 <button id="high" hidden>HIGH GRAPHICS</button>
 <button id="low" hidden>SMOOTH (OLD PHONE)</button>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.0/babylon.js"></script>
+<script src="babylon.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+let lang="en";try{if(localStorage.getItem("jetLang")==="hi")lang="hi";}catch(e){}
+const L=(en,hi)=>lang==="hi"?hi:en;
 if(!window.BABYLON){$("msg").textContent="Check your internet and reload";throw new Error("Babylon missing");}
 const B=BABYLON,V=(x,y,z)=>new B.Vector3(x,y,z),C=(r,g,b)=>new B.Color3(r,g,b);
 const engine=new B.Engine($("c"),true),scene=new B.Scene(engine);
@@ -418,9 +423,7 @@ let flares=6,fuel=100,landing=0,needBase=false,docked=false,view3d=false,started
 const GY=2.2;
 jet.position.set(0,GY,-650);
 function toRunway(){fuel=100;landing=0;docked=false;looping=0;auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
-let lang="en";try{if(localStorage.getItem("jetLang")==="hi")lang="hi";}catch(e){}
-const L=(en,hi)=>lang==="hi"?hi:en;
-const HI=[["Off the runway! Try again","रनवे से बाहर! फिर कोशिश करें"],["Great landing! Hold SPEED − to brake","बढ़िया लैंडिंग! रुकने के लिए SPEED − दबाए रखें"],["Crashed! Try again","क्रैश! फिर कोशिश करें"],["Shot down! Retry level","जेट गिर गया! फिर खेलें, लेवल"],["Guided bomb away!","गाइडेड बम छोड़ा!"],["Fox two! Missile locked","मिसाइल लॉक होकर छूटी"],["No lock: missile flies straight","लॉक नहीं: मिसाइल सीधी जाएगी"],["STARTED","शुरू"],["MISSION COMPLETE","मिशन पूरा"],["MISSION","मिशन"],["LEVEL CLEAR!","लेवल पूरा!"],["Drag to rotate and zoom","घुमाने और ज़ूम के लिए खींचें"],["Auto landing. Move the stick to cancel","ऑटो लैंडिंग। रद्द करने के लिए स्टिक हिलाएँ"],["Auto landing off","ऑटो लैंडिंग बंद"],["Low fuel! Fly to the blue TANKER","ईंधन कम! नीले TANKER के पास जाएँ"],["Base: refueling","बेस: ईंधन भर रहा है"],["Refueling","ईंधन भर रहा है"],["Tank full!","टंकी भर गई!"],["NO FUEL! Press LAND","ईंधन खत्म! LAND दबाएँ"],["Touchdown!","लैंडिंग हो गई!"],["Ready! Tap TAKE OFF","तैयार! TAKE OFF दबाएँ"],["Enemy ahead. FIRE!","दुश्मन सामने है। FIRE!"],["Dodged!","बच गए!"],["COLLISION!","टक्कर!"],["Shooter is on the ground: press DOWN to aim","हमलावर ज़मीन पर है: निशाने के लिए DOWN दबाएँ"],["Area:","इलाका:"],["MOUNTAIN! PRESS ▲ UP","पहाड़! ▲ UP दबाएँ"],["CLIMBING","ऊपर जा रहे हैं"],["DESCENDING","नीचे जा रहे हैं"],["press FLARE or ROLL","FLARE या ROLL दबाएँ"],["MISSILE","मिसाइल"]];
+const HI=[["Off the runway! Try again","रनवे से बाहर! फिर कोशिश करें"],["Great landing! Hold SPEED − to brake","बढ़िया लैंडिंग! रुकने के लिए SPEED − दबाए रखें"],["Crashed! Try again","क्रैश! फिर कोशिश करें"],["Shot down! Retry level","जेट गिर गया! फिर खेलें, लेवल"],["Guided bomb away!","गाइडेड बम छोड़ा!"],["Fox two! Missile locked","मिसाइल लॉक होकर छूटी"],["No lock: missile flies straight","लॉक नहीं: मिसाइल सीधी जाएगी"],["STARTED","शुरू"],["MISSION COMPLETE","मिशन पूरा"],["MISSION","मिशन"],["LEVEL CLEAR!","लेवल पूरा!"],["Drag to rotate and zoom","घुमाने और ज़ूम के लिए खींचें"],["Auto landing. Move the stick to cancel","ऑटो लैंडिंग। रद्द करने के लिए स्टिक हिलाएँ"],["Auto landing off","ऑटो लैंडिंग बंद"],["Low fuel! Fly to the blue TANKER","ईंधन कम! नीले TANKER के पास जाएँ"],["Base: refueling","बेस: ईंधन भर रहा है"],["Refueling","ईंधन भर रहा है"],["Tank full!","टंकी भर गई!"],["NO FUEL! Press LAND","ईंधन खत्म! LAND दबाएँ"],["Touchdown!","लैंडिंग हो गई!"],["Ready! Tap TAKE OFF","तैयार! TAKE OFF दबाएँ"],["Enemy ahead. FIRE!","दुश्मन सामने है। FIRE!"],["Dodged!","बच गए!"],["COLLISION!","टक्कर!"],["Shooter is on the ground: push stick down to aim","हमलावर ज़मीन पर है: निशाने के लिए स्टिक नीचे करें"],["Area:","इलाका:"],["MOUNTAIN! PUSH STICK UP","पहाड़! स्टिक ऊपर करें"],["CLIMBING","ऊपर जा रहे हैं"],["DESCENDING","नीचे जा रहे हैं"],["press FLARE or ROLL","FLARE या ROLL दबाएँ"],["MISSILE","मिसाइल"]];
 const tr=t=>lang==="hi"?HI.reduce((x,[en,hi])=>x.replace(en,hi),t):t;
 function say(t,sec){$("msg").textContent=tr(t);msgTime=sec;const v=VOICE.find(v=>t.startsWith(v[0]));if(v)talk(v[1]);}
 const VOICE=[["LEVEL CLEAR! Press","All targets destroyed. Returning to base."],["LEVEL CLEAR","All targets destroyed. Good job!"],["Low fuel","Fuel is low. Heading to the tanker."],["Tank full","Tank is full. Back to the fight."],["NO FUEL","Mayday! Engine flame out!"],["Auto landing.","Tower, requesting landing."],["Touchdown","Touchdown. Smooth landing."],["Great landing","Touchdown. Smooth landing."],["Ready","Jet is ready. Let's go again."],["Crashed","Mayday! Mayday!"],["Shot down","I'm hit! Ejecting!"]];
@@ -806,7 +809,7 @@ scene.onBeforeRenderObservable.add(()=>{
  }
  $("fill").style.height=fuel+"%";$("fill").style.background=fuel>35?"#35d46a":fuel>15?"#ffb020":"#ff3b30";
  $("ftxt").textContent="FUEL "+Math.ceil(fuel);
- $("land").hidden=ground;
+ $("land").hidden=ground||!(fuel<45||needBase||landing||bombs+missiles===0);
 });
 /* ===== MISSIONS ===== */
 const LABEL={sub:"enemy submarine",base:"jungle base",boss:"enemy boss bomber",jet:"enemy jet",tank:"enemy tank",radar:"radar station",ship:"enemy warship"};
@@ -902,7 +905,7 @@ scene.onBeforeRenderObservable.add(()=>{
  let danger=false;
  if(!ground&&!landing)for(let d=100;d<=600;d+=100)if(height(p.x+Math.sin(yaw)*d,p.z+Math.cos(yaw)*d)+15>p.y-Math.sin(pitch)*d){danger=true;break;}
  if(danger)talk("Pull up! Mountain ahead!");
- $("warn").textContent=tr(danger?"⚠ MOUNTAIN! PRESS ▲ UP":!ground&&tilt<-.15?"▲ CLIMBING":!ground&&tilt>.15?"▼ DESCENDING":"");
+ $("warn").textContent=tr(danger?"⚠ MOUNTAIN! PUSH STICK UP":!ground&&tilt<-.15?"▲ CLIMBING":!ground&&tilt>.15?"▼ DESCENDING":"");
 });
 /* ===== FUEL CHOICE + DIRECTIONS ===== */
 function arrow(g){const a=Math.atan2(g.x,g.z)-yaw,d=Math.atan2(Math.sin(a),Math.cos(a));return Math.abs(d)<.3?"▲ ahead":Math.abs(d)>2.6?"▼ behind":d>0?"▶ right":"◀ left";}
@@ -982,7 +985,7 @@ scene.onBeforeRenderObservable.add(()=>{
   top=L("MISSION "+level+" · Left ","मिशन "+level+" · बाकी ")+foes.length+" · "+kindTag(e)+" "+d+" m";
   if(landing||docked)step=docked?L("⛽ Refueling","⛽ ईंधन भर रहा है"):L("🛬 Returning to base","🛬 बेस पर लौट रहे हैं");
   else if(Math.abs(x)>.3)step=(Math.abs(x)>2.6?L("↩ Enemy is behind","↩ दुश्मन पीछे है"):x>0?L("▶ Turn right","▶ दाएँ मुड़ें"):L("◀ Turn left","◀ बाएँ मुड़ें"))+L(" (or tap here)"," (या यहाँ दबाएँ)");
-  else if(e.air)step=d>800?L("▲ Fly straight ahead","▲ सीधे आगे उड़ें"):g.y>60?L("▲ Press UP","▲ UP दबाएँ"):g.y<-60?L("▼ Press DOWN","▼ DOWN दबाएँ"):L("🔥 Press FIRE or MISSILE","🔥 FIRE या MISSILE दबाएँ");
+  else if(e.air)step=d>800?L("▲ Fly straight ahead","▲ सीधे आगे उड़ें"):g.y>60?L("▲ Push stick up","▲ स्टिक ऊपर करें"):g.y<-60?L("▼ Push stick down","▼ स्टिक नीचे करें"):L("🔥 Press FIRE or MISSILE","🔥 FIRE या MISSILE दबाएँ");
   else if(bombs>0)step=flat(e)>RANGE?L("▲ Get closer","▲ और पास जाएँ"):L("💣 Press BOMB when red ✛ is on the enemy","💣 लाल ✛ दुश्मन पर आए तब BOMB दबाएँ");
   else step=missiles>0?L("🚀 Press MISSILE","🚀 MISSILE दबाएँ"):L("Out of weapons: press LAND","हथियार खत्म: LAND दबाएँ");
  }
@@ -1040,7 +1043,7 @@ scene.onBeforeRenderObservable.add(()=>{
 });
 /* ===== TARGET LOCK ===== */
 let lockBeep=0;
-$("tgt").onclick=()=>{if(!foes.length)return;sel=foes[(foes.indexOf(sel)+1)%foes.length];lockT=0;talk("Target selected: "+LABEL[sel.kind]);};
+$("tgt").onclick=()=>{if(!foes.length)return;if(!ground&&foes.includes(shooter)&&sel!==shooter){$("atk").onclick();return;}sel=foes[(foes.indexOf(sel)+1)%foes.length];lockT=0;talk("Target selected: "+LABEL[sel.kind]);};
 scene.onBeforeRenderObservable.add(()=>{
  if(!started||view3d||intro||ground){lockT=0;return;}
  const dt=Math.min(engine.getDeltaTime()/1000,.05);
@@ -1164,7 +1167,7 @@ scene.onBeforeRenderObservable.add(()=>{
 $("atk").onclick=()=>{
  if(ground||!foes.includes(shooter))return;
  sel=turnTo=shooter;lockT=0;turning=6;landing=0;docked=false;talk("Engaging the shooter.");
- if(!shooter.air)say("Shooter is on the ground: press DOWN to aim",3);
+ if(!shooter.air)say("Shooter is on the ground: push stick down to aim",3);
 };
 scene.onAfterRenderObservable.add(()=>{
  const on=started&&!intro&&!ground&&foes.includes(shooter);$("atk").hidden=!on;
