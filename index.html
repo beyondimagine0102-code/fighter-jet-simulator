@@ -110,6 +110,13 @@ button:active{background:#2b86d1}
 #done{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,420px);max-height:96%;overflow:auto;padding:12px;border:2px solid #ffd23f;border-radius:14px;background:#061426ee;text-align:center;z-index:5;line-height:1.5}
 #done button{margin:4px;min-width:120px;height:46px}#done button:disabled{opacity:.4}
 @media (orientation:landscape){#mis{top:144px!important;width:320px!important}#stat{top:160px!important;width:320px!important}#radar{top:176px!important}#tinfo{top:192px!important}#nav{top:224px!important}#msg{top:242px!important}}
+</style>
+<style>
+#mis,#radar,#tinfo{display:none!important}
+#guide{position:fixed;left:50%;transform:translateX(-50%);top:222px;width:min(94%,360px);height:auto;min-height:48px;padding:4px 8px;border:2px solid #ffd23f;background:#000b;z-index:1;line-height:1.3}
+#guide small{display:block;font-size:11px;color:#7fe3ff}#guide b{display:block;font-size:15px;color:#ffe600}
+#boss{top:290px}
+@media (orientation:landscape){#guide{top:56px;width:min(44%,340px)}#boss{top:118px!important}}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -148,7 +155,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 21</div>
+<div>Version 22</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -686,7 +693,8 @@ function drawMini(){
  const c=V(wrap(-p.x),0,wrap(-p.z)),a=pt(V(c.x,0,c.z-700)),b=pt(V(c.x,0,c.z+700));
  mn.strokeStyle="#ccc";mn.lineWidth=6;mn.beginPath();mn.moveTo(...a);mn.lineTo(...b);mn.stroke();
  for(const e of foes){const [x,y]=pt(gap(e.n.position,p));mn.fillStyle=e.air?"#ff3b30":"#ffb020";
-  if(e.air){mn.beginPath();mn.arc(x,y,9,0,7);mn.fill();}else mn.fillRect(x-8,y-8,16,16);}
+  if(e.air){mn.beginPath();mn.moveTo(x,y-13);mn.lineTo(x+11,y+9);mn.lineTo(x-11,y+9);mn.fill();}else mn.fillRect(x-9,y-9,18,18);
+  if(e===mainFoe()){mn.strokeStyle="#fff";mn.lineWidth=4;mn.beginPath();mn.arc(x,y,17+Math.sin(Date.now()/150)*3,0,7);mn.stroke();}}
  const mark=(g,col,ch,route)=>{const [x,y]=pt(g);if(route){mn.strokeStyle=col;mn.lineWidth=4;mn.setLineDash([9,7]);mn.beginPath();mn.moveTo(R,R);mn.lineTo(x,y);mn.stroke();mn.setLineDash([]);}
   mn.fillStyle=col;mn.beginPath();mn.arc(x,y,17,0,7);mn.fill();mn.fillStyle="#000";mn.font="800 24px system-ui";mn.textAlign="center";mn.fillText(ch,x,y+9);};
  mark(c,"#35d46a","H",landing>0||needBase);
@@ -700,16 +708,22 @@ scene.onAfterRenderObservable.add(()=>{
  mk.clearRect(0,0,W,H);if(!started)return;drawMini();
  mk.font="700 13px system-ui";mk.textAlign="center";mk.lineWidth=2.5;
  const vp=new B.Viewport(0,0,W,H);
+ const main=mainFoe();
  for(const e of foes){
   const q=e.n.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),vp);
-  const text=("ENEMY "+e.kind.toUpperCase()+" ")+Math.round(gap(q,jet.position).length())+" m";
-  mk.strokeStyle=mk.fillStyle=e.air?"#ff3b30":"#ffb020";
-  if(v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H){mk.strokeRect(s.x-18,s.y-18,36,36);mk.fillText(text,s.x,s.y-24);}
-  else{let dx=v.x,dy=-v.y;if(Math.abs(dx)+Math.abs(dy)<1)dy=1;
-   const k=Math.min((W/2-60)/(Math.abs(dx)||1),(W>H?H/2-60:dy>0?H*.12:H/2-190)/(Math.abs(dy)||1)),x=W/2+dx*k,y=H/2+dy*k,a=Math.atan2(dy,dx);
-   mk.save();mk.translate(x,y);mk.rotate(a);mk.beginPath();mk.moveTo(16,0);mk.lineTo(-10,-11);mk.lineTo(-10,11);mk.fill();mk.restore();
-   mk.fillText(text,Math.max(40,Math.min(W-40,x)),y+28);}
+  const big=e===main,r=big?28:14,col=e.air?"#ff3b30":"#ffb020",text=kindTag(e)+"  "+Math.round(gap(q,jet.position).length())+" m";
+  mk.strokeStyle=mk.fillStyle=col;mk.lineWidth=big?4:2;mk.font=big?"900 15px system-ui":"700 11px system-ui";
+  const label=(x,y)=>{const w=mk.measureText(text).width+12;x=Math.max(w/2,Math.min(W-w/2,x));
+   mk.fillStyle="#000c";mk.fillRect(x-w/2,y-14,w,20);mk.fillStyle=col;mk.fillText(text,x,y+1);};
+  if(v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H){
+   mk.beginPath();if(e.air){mk.moveTo(s.x,s.y-r);mk.lineTo(s.x+r,s.y);mk.lineTo(s.x,s.y+r);mk.lineTo(s.x-r,s.y);mk.closePath();}else mk.rect(s.x-r,s.y-r,r*2,r*2);mk.stroke();
+   if(big){if(!e.air){mk.beginPath();mk.moveTo(s.x,s.y-r);mk.lineTo(s.x,s.y-r-45);mk.stroke();}label(s.x,s.y-r-(e.air?10:50));}
+  }else if(big){let dx=v.x,dy=-v.y;if(Math.abs(dx)+Math.abs(dy)<1)dy=1;
+   const k=Math.min((W/2-70)/(Math.abs(dx)||1),(W>H?H/2-70:dy>0?H*.12:H/2-270)/(Math.abs(dy)||1)),x=W/2+dx*k,y=H/2+dy*k;
+   mk.save();mk.translate(x,y);mk.rotate(Math.atan2(dy,dx));mk.beginPath();mk.moveTo(28,0);mk.lineTo(-14,-20);mk.lineTo(-14,20);mk.fill();mk.restore();
+   label(x,y+40);}
  }
+ mk.font="700 13px system-ui";mk.lineWidth=2.5;
  if(tanker.isEnabled()){const q=tanker.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),vp);
   const on=v.z>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H,g=gap(q,jet.position),a=Math.atan2(g.x,g.z)-yaw;mk.fillStyle="#3db8ff";
   mk.fillText("TANKER "+Math.round(g.length())+" m"+(on?"":Math.sin(a)>0?" ▶":" ◀"),on?s.x:W/2,on?s.y-30:230);}
@@ -916,6 +930,44 @@ scene.onBeforeRenderObservable.add(()=>{
  yaw+=Math.max(-2*dt,Math.min(2*dt,diff));
  if(n.air&&!keys.up&&!keys.down)p.y+=Math.max(-60*dt,Math.min(60*dt,g.y));
  if(Math.abs(diff)<.06){turning=0;say("Enemy ahead. FIRE!",2);}
+});
+
+/* ===== GUIDE: what to do now ===== */
+function mainFoe(){
+ if(sel&&!sel.dead&&foes.includes(sel))return sel;
+ let n=null,d=1e9;for(const e of foes){const l=gap(e.n.position,jet.position).length();if(l<d){d=l;n=e;}}return n;
+}
+function kindTag(e){return e.air?"✈ હવામાં (AIR)":e.kind==="ship"||e.kind==="sub"?"🌊 દરિયામાં (SEA)":"⬇ જમીન પર (GROUND)";}
+const guide=document.createElement("button");guide.id="guide";guide.hidden=true;document.body.appendChild(guide);
+let idle=0;
+guide.onclick=()=>{
+ if(needBase&&!ground){landing=0;done(false);}
+ else if(foes.length&&!ground){turnTo=mainFoe();turning=6;landing=0;docked=false;talk("Coming around.");}
+};
+scene.onBeforeRenderObservable.add(()=>{
+ const show=started&&!intro&&!view3d;guide.hidden=!show||!$("done").hidden;
+ if(!show)return;
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),e=mainFoe();
+ let top="",step="";
+ if(needBase){
+  top="✅ મિશન "+(level-1)+" પૂરું!";
+  step=landing?"🛬 બેઝ પર ઉતરી રહ્યા છો, સ્ટિક ન અડો":ground?"બેઝ પર આરામ: થોડી રાહ જુઓ":"👉 આગળના મિશન માટે અહીં દબાવો";
+  // open the choice again if the player is just flying around
+  idle=landing||ground||!$("done").hidden?0:idle+dt;
+  if(idle>8){idle=0;done(false);}
+ }else if(ground){top="મિશન "+level;step="👉 TAKE OFF દબાવો";}
+ else if(!e){top="મિશન "+level;step="⏳ નવા દુશ્મન આવી રહ્યા છે...";}
+ else{
+  const g=gap(e.n.position,jet.position),d=Math.round(g.length()),a=Math.atan2(g.x,g.z)-yaw,x=Math.atan2(Math.sin(a),Math.cos(a));
+  top="મિશન "+level+" · બાકી "+foes.length+" · "+kindTag(e)+" "+d+" m";
+  if(landing||docked)step=docked?"⛽ ઇંધણ ભરાય છે":"🛬 બેઝ પર જાવ છો";
+  else if(Math.abs(x)>.3)step=(Math.abs(x)>2.6?"↩ દુશ્મન પાછળ છે":x>0?"▶ જમણે વળો":"◀ ડાબે વળો")+" (અથવા અહીં દબાવો)";
+  else if(e.air)step=d>800?"▲ સીધા આગળ જાવ":g.y>60?"▲ UP દબાવો":g.y<-60?"▼ DOWN દબાવો":"🔥 FIRE અથવા MISSILE દબાવો";
+  else if(bombs>0)step=flat(e)>RANGE?"▲ નજીક જાવ":"💣 લાલ ✛ દુશ્મન પર આવે ત્યારે BOMB";
+  else step=missiles>0?"🚀 MISSILE દબાવો":"હથિયાર ખાલી: LAND દબાવો";
+ }
+ const html="<small>"+top+"</small><b>"+step+"</b>";
+ if(guide.innerHTML!==html)guide.innerHTML=html;
 });
 
 /* ===== BOMB CAMERA (small window) ===== */
