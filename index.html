@@ -107,11 +107,13 @@ button:active{background:#2b86d1}
 #brief{left:12px!important;right:auto!important;width:230px;top:124px!important;font-size:12px}
 #fuelbox{left:12px!important;top:124px!important;transform:none!important}
 }
+#done{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,420px);max-height:96%;overflow:auto;padding:12px;border:2px solid #ffd23f;border-radius:14px;background:#061426ee;text-align:center;z-index:5;line-height:1.5}
+#done button{margin:4px;min-width:120px;height:46px}#done button:disabled{opacity:.4}
 </style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
-<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="brief" hidden></div><div id="calls" hidden><button data-c="may">🚨 MAYDAY (emergency landing)</button><button data-c="fuel">⛽ Request fuel tanker</button><button data-c="where">📍 Where is the enemy?</button><button data-c="x">Close</button></div><div id="bcam" hidden>🎥 WEAPON CAM</div><div id="boss" hidden><i></i></div><div id="mwarn" hidden></div><div id="rot">↻ Turn phone sideways (auto-rotate ON)</div><div id="tinfo"></div><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
+<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="brief" hidden></div><div id="calls" hidden><button data-c="may">🚨 MAYDAY (emergency landing)</button><button data-c="fuel">⛽ Request fuel tanker</button><button data-c="where">📍 Where is the enemy?</button><button data-c="x">Close</button></div><div id="bcam" hidden>🎥 WEAPON CAM</div><div id="boss" hidden><i></i></div><div id="mwarn" hidden></div><div id="rot">↻ Turn phone sideways (auto-rotate ON)</div><div id="tinfo"></div><div id="done" hidden></div><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <canvas id="marks"></canvas>
@@ -145,7 +147,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 18</div>
+<div>Version 19</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -170,11 +172,12 @@ const glass=mat(.25,.35,.45,1);glass.alpha=.35;
 const fire=mat(0,0,0,0);fire.emissiveColor=C(1,.55,.15);fire.alpha=.75;
 
 const P=4000,A=Math.PI*2/P;
+let HM=1,gnd=null;
 function height(x,z){
  const n=Math.sin(2*A*x)*Math.cos(3*A*z)+.5*Math.sin(5*A*x+3*A*z+1)+.22*Math.cos(11*A*x-7*A*z)+.1*Math.sin(23*A*x+19*A*z);
  if(n<=0)return 0;
  const bx=Math.abs(((x+P/2)%P+P)%P-P/2),bz=Math.abs(((z+P/2)%P+P)%P-P/2);
- return n*n*140*Math.min(1,Math.max(0,(bx-150)/250,(bz-800)/250));
+ return n*n*140*HM*Math.min(1,Math.max(0,(bx-150)/250,(bz-800)/250));
 }
 function makeLand(sub){
  const g=B.MeshBuilder.CreateGround("g",{width:12000,height:12000,subdivisions:sub,updatable:true},scene);
@@ -188,7 +191,22 @@ function makeLand(sub){
  }
  B.VertexData.ComputeNormals(p,g.getIndices(),nor);
  g.setVerticesData("position",p);g.setVerticesData("normal",nor);g.setVerticesData("color",col);
- g.material=mat(1,1,1,0);
+ g.material=mat(1,1,1,0);gnd=g;setTheatre();
+}
+const AREAS=[["mountain",1.5],["sea",0],["jungle",.5],["desert",.3],["sea",0]],TEX={};
+function setTheatre(){
+ if(!gnd)return;const [name,h_]=AREAS[(level-1)%AREAS.length];HM=h_;
+ const p=gnd.getVerticesData("position"),col=[],uv=[],nor=[];
+ for(let i=0;i<p.length;i+=3){
+  const x=p[i],z=p[i+2],h=height(x,z);p[i+1]=h;uv.push(x/700,z/700);
+  let c=name==="mountain"&&h<=0?[.45,.65,.95]:[1,1,1];
+  if(Math.abs(((x+6000)%P)-2000)<150&&Math.abs(((z+6000)%P)-2000)<800&&!sea)c=[.55,.6,.5];
+  col.push(c[0],c[1],c[2],1);
+ }
+ B.VertexData.ComputeNormals(p,gnd.getIndices(),nor);
+ gnd.updateVerticesData("position",p);gnd.setVerticesData("normal",nor);gnd.setVerticesData("color",col);gnd.setVerticesData("uv",uv);
+ if(!TEX[name])TEX[name]=new B.Texture(name+".jpg",scene);
+ gnd.material.diffuseTexture=TEX[name];gnd.refreshBoundingInfo();
 }
 
 const road=mat(.16,.17,.19,0),line=mat(.9,.9,.85,0);
@@ -447,29 +465,34 @@ scene.onBeforeRenderObservable.add(()=>{
 });
 
 /* ===== COMBAT ===== */
-const LEVELS=[["jet","tank","tank"],["tank","tank","tank","jet"],["radar","tank","jet"],["ship","tank"],["jet","jet","tank","tank"],["ship","radar","jet","jet","jet"]];
+const LEVELS=[["jet","tank","tank"],["sub","ship","jet"],["base","tank","jet"],["tank","tank","tank","radar","jet"],["jet","jet","ship"]];
 let level=1,score=0,hp=100,bombs=12,missiles=6,foes=[],flying=false,wait=2,cdB=0,cdM=0,dodge=0;
 const flash=new B.PointLight("fl",V(0,0,0),scene);flash.intensity=0;flash.range=600;
 const red=mat(.55,.08,.06,.5),olive=mat(.24,.27,.13),boomMat=mat(0,0,0,0),tracer=mat(0,0,0,0),smoke=mat(.12,.12,.12,0);
 boomMat.emissiveColor=C(1,.5,.08);tracer.emissiveColor=C(1,.15,.1);
 function box(w,h,d,m,parent,x=0,y=0,z=0){const o=B.MeshBuilder.CreateBox("x",{width:w,height:h,depth:d},scene);o.material=m;o.parent=parent;o.position.set(x,y,z);return o;}
 function ball(d,m){const o=B.MeshBuilder.CreateSphere("o",{diameter:d,segments:8},scene);o.material=m;return o;}
+const PICS={tank:["tank",46],ship:["warship",130],sub:["submarine",120],base:["base",160]},PM={};
+function picture(n,kind){
+ const [file,w]=PICS[kind];
+ if(!PM[file]){const m=new B.StandardMaterial(file,scene),t=new B.Texture(file+".png",scene);t.hasAlpha=true;m.diffuseTexture=m.emissiveTexture=m.opacityTexture=t;m.useAlphaFromDiffuseTexture=true;m.disableLighting=true;m.backFaceCulling=false;PM[file]=m;}
+ const q=B.MeshBuilder.CreatePlane("pic",{width:w,height:w*2/3},scene);q.material=PM[file];q.parent=n;q.position.y=w*.22;q.billboardMode=7;
+}
 function makeFoe(kind){
- const air=kind==="jet"||kind==="boss",n=new B.TransformNode("foe",scene),e={n,air,kind,hp:{jet:20,tank:4,radar:8,ship:14,boss:80}[kind],cd:2+Math.random()*2};
+ const air=kind==="jet"||kind==="boss",n=new B.TransformNode("foe",scene),e={n,air,kind,hp:{jet:20,tank:4,radar:8,ship:14,boss:80,sub:14,base:20}[kind],cd:2+Math.random()*2};
 const boss=kind==="boss";
  if(boss){box(6,5,34,dark,n);box(46,.8,9,red,n,0,0,-3);box(18,.6,5,red,n,0,0,-15);box(.8,8,6,red,n,-6,4,-14);box(.8,8,6,red,n,6,4,-14);for(const x of [-16,-8,8,16])box(2.5,2.5,6,boomMat,n,x,-1.5,-5);}
  else if(air){
   box(2,1.6,13,red,n);box(15,.3,3.5,red,n,0,0,-1.5);box(7,.3,2,dark,n,0,0,-5.5);
   box(.3,3,2.5,dark,n,-1.6,1.6,-5);box(.3,3,2.5,dark,n,1.6,1.6,-5);box(1.2,.8,.5,boomMat,n,0,0,-6.8);
- }else if(kind==="tank"){box(12,4,18,olive,n,0,2,0);box(7,3,8,olive,n,0,5.5,0);box(1.2,1.2,12,dark,n,0,6,8);}
- else if(kind==="radar"){box(20,6,20,olive,n,0,3,0);box(3,16,3,dark,n,0,14,0);box(22,12,2,white,n,0,26,0).rotation.x=-.4;}
- else{box(14,7,60,body,n,0,3.5,0);box(9,9,16,under,n,0,11,-6);box(1,14,1,dark,n,0,22,-6);box(3,3,9,dark,n,0,8.5,18);}
+ }else if(kind==="radar"){box(20,6,20,olive,n,0,3,0);box(3,16,3,dark,n,0,14,0);box(22,12,2,white,n,0,26,0).rotation.x=-.4;}
+ else picture(n,kind);
  const a=yaw+(Math.random()-.5)*(air?1.2:1.8),r=(air?700:900)+Math.random()*500;
  const x=wrap(jet.position.x+Math.sin(a)*r),z=wrap(jet.position.z+Math.cos(a)*r);
 let sx=x,sz=z;if(kind==="ship")for(let i=0;i<300&&height(sx,sz)>0;i++){sx=wrap(x+(Math.random()-.5)*1400);sz=wrap(z+(Math.random()-.5)*1400);}
 if(!air&&kind!=="ship")for(let i=0;i<300&&height(sx,sz)<=0;i++){sx=wrap(x+(Math.random()-.5)*900);sz=wrap(z+(Math.random()-.5)*900);}
  n.position.set(sx,air?Math.max(height(x,z)+120,jet.position.y+(Math.random()-.5)*80):height(sx,sz),sz);
- e.dir=a+Math.PI;n.scaling.setAll(kind==="jet"?3.4:kind==="boss"?2.4:1.9);
+ e.dir=a+Math.PI;n.scaling.setAll(kind==="jet"?3.4:kind==="boss"?2.4:PICS[kind]?1:1.9);
  if(kind==="jet"){box(.9,.5,9,dark,n,-3,0,-.5).rotation.y=-.5;box(.9,.5,9,dark,n,3,0,-.5).rotation.y=.5;
   const nose=B.MeshBuilder.CreateCylinder("en",{height:4,diameterTop:0,diameterBottom:1.8},scene);nose.material=dark;nose.parent=n;nose.position.z=8.4;nose.rotation.x=Math.PI/2;
   for(const x of [-.6,.6])box(.8,.8,2.5,boomMat,n,x,0,-8);}
@@ -493,7 +516,7 @@ function damageFoe(e,d){
  e.hp-=d;hit("bandpass",2500,.7,.08);
  if(e.hp<=0&&!e.dead){e.dead=true;{const gain=Math.min(100-hp,e.kind==="boss"?50:25);if(gain>0){hp+=gain;say("+"+gain+" HP",2);}}talk(e.air?"Splash one! Enemy jet down.":"Target destroyed!");explode(e.n.position,e.air?30:55);score+=e.air?200:150;e.n.dispose();react(5,1.5);}
 }
-function hurt(d){
+function hurt(d){d=Math.round(d*armor);
  talk("I am taking fire!");
  hp-=d;$("hurt").style.opacity=.55;setTimeout(()=>$("hurt").style.opacity=0,150);react(3,1);hit("lowpass",800,2,.25);
  if(hp<=0){explode(jet.position,40);react(4,3);clearFoes();toRunway();track("flight");say("Shot down! Retry level "+level,3);resupply();flying=false;}
@@ -594,7 +617,7 @@ scene.onBeforeRenderObservable.add(()=>{
  }
  for(const list of [fx,foeShots,drops])for(let i=list.length-1;i>=0;i--)if(list===fx?list[i].t>=list[i].life:list[i].t<=0)list.splice(i,1);
  const had=foes.length;foes=foes.filter(e=>!e.dead);
- if(had&&!foes.length){score+=level*500;level++;wait=4;needBase=level%2===1;say(needBase?"LEVEL CLEAR! Press LAND and return to base":"LEVEL CLEAR!",4);react(5,4);}
+ if(had&&!foes.length){score+=level*500;level++;wait=3;needBase=true;say("LEVEL CLEAR!",3);setTimeout(()=>done(false),2500);react(5,4);}
  /* bomb aim ring */
  marker.setEnabled(!ground&&bombs>0);
  if(!ground){let x=p.x,y=p.y,z=p.z,vy=-Math.sin(pitch)*speed/3.6;const vx=Math.sin(yaw)*speed/3.6,vz=Math.cos(yaw)*speed/3.6;
@@ -688,7 +711,7 @@ scene.onBeforeRenderObservable.add(()=>{
  if(!started||view3d)return;
  const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position;
  const stick=keys.up||keys.down||keys.left||keys.right;
- if(!ground)fuel=Math.max(0,fuel-dt*(keys.fast?.8:.4));
+ if(!ground)fuel=Math.max(0,fuel-dt*tank*(keys.fast?.8:.4));
  /* tanker */
  if(!ground&&!landing&&fuel<35&&!tanker.isEnabled()){
   tyaw=yaw;tanker.position.set(p.x+Math.sin(yaw)*500,Math.max(500,p.y),p.z+Math.cos(yaw)*500);tanker.setEnabled(true);
@@ -730,7 +753,7 @@ scene.onBeforeRenderObservable.add(()=>{
   speed=Math.max(0,speed-90*dt);
   if(speed<1){
    fuel=Math.min(100,fuel+dt*25);say("Base: refueling "+Math.round(fuel)+"%",.3);
-   if(fuel>=100){resupply();needBase=false;landed=false;flying=false;jet.position.set(p.x-wrap(p.x),GY,p.z-wrap(p.z)-650);yaw=0;say("Ready! Tap TAKE OFF",4);}
+   if(fuel>=100){resupply();if(needBase)done(true);landed=false;flying=false;jet.position.set(p.x-wrap(p.x),GY,p.z-wrap(p.z)-650);yaw=0;say("Ready! Tap TAKE OFF",4);}
   }
  }
  $("fill").style.height=fuel+"%";$("fill").style.background=fuel>35?"#35d46a":fuel>15?"#ffb020":"#ff3b30";
@@ -738,10 +761,10 @@ scene.onBeforeRenderObservable.add(()=>{
  $("land").hidden=ground;
 });
 /* ===== MISSIONS ===== */
-const LABEL={boss:"enemy boss bomber",jet:"enemy jet",tank:"enemy tank",radar:"radar station",ship:"enemy warship"};
+const LABEL={sub:"enemy submarine",base:"jungle base",boss:"enemy boss bomber",jet:"enemy jet",tank:"enemy tank",radar:"radar station",ship:"enemy warship"};
 function target(){const n={};(foes.length?foes.map(e=>e.kind):LEVELS[(level-1)%LEVELS.length]).forEach(k=>n[k]=(n[k]||0)+1);
  return Object.keys(n).map(k=>n[k]+" "+LABEL[k]+(n[k]>1?"s":"")).join(", ");}
-const NAMES=["First Strike","Tank Strike","Destroy the Radar","Sink the Warship","Battlefield","Final Strike"];
+const NAMES=["Mountain Strike","Ocean Hunt","Jungle Raid","Desert Storm","Sea Battle"];
 function brief(){
  const i=(level-1)%NAMES.length,air=LEVELS[i].every(k=>k==="jet");
  $("brief").innerHTML="<b>MISSION "+level+": "+NAMES[i]+"</b><br>Destroy "+target()+"<br>"+(air?"Use FIRE or MISSILE":"Use BOMB or MISSILE");
@@ -1043,6 +1066,22 @@ scene.onBeforeRenderObservable.add(()=>{
  $("tinfo").textContent=t;
 });
 
+/* ===== MISSION COMPLETE ===== */
+let armor=1,tank=1;
+function done(rested){
+ if(!needBase)return;const n=NAMES[(level-1)%NAMES.length],boss=level%5===0;
+ $("done").innerHTML="<b>✅ MISSION "+(level-1)+" COMPLETE</b><br>Score "+score+"<br>Next: "+(boss?"BOSS over the sea":n)+"<br>"+
+  (rested?"Rested and rearmed. Pick one upgrade:<br><button data-u=a>🛡 Armor</button><button data-u=f>⛽ Fuel tank</button><br>":"<button data-u=land>🛬 Land and rest</button>")+"<button data-u=go>▶ Next mission</button>";
+ $("done").hidden=false;
+}
+$("done").onclick=e=>{
+ const u=e.target.dataset.u;if(!u)return;
+ if(u==="a"||u==="f"){if(u==="a")armor*=.8;else tank*=.75;document.querySelectorAll("[data-u=a],[data-u=f]").forEach(b=>b.disabled=true);return;}
+ $("done").hidden=true;
+ if(u==="land"){if(!ground){landing=1;docked=false;talk("Returning to base.");}return;}
+ needBase=false;wait=3;setTheatre();if(!ground)jet.position.y=Math.max(jet.position.y,350);
+ say("Area: "+AREAS[(level-1)%AREAS.length][0].toUpperCase(),3);
+};
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
 onresize=fit;fit();
