@@ -94,6 +94,8 @@ button:active{background:#2b86d1}
 #panel{height:220vh!important;top:-85vh!important}#brief{top:34%!important;left:25%!important;right:25%!important}
 #menu{justify-content:flex-start!important;flex-flow:row wrap!important;align-content:center}#menu h1,#menu>div:not([id]){width:100%;text-align:center}#jets{grid-template-columns:repeat(4,1fr)!important}
 }
+#bcam i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;font-style:normal;color:#ff3030}
+#bcam b{position:absolute;bottom:2px;left:0;width:100%;text-align:center;font-size:18px;color:#ff3030}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -131,7 +133,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 15</div>
+<div>Version 16</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -440,7 +442,7 @@ boomMat.emissiveColor=C(1,.5,.08);tracer.emissiveColor=C(1,.15,.1);
 function box(w,h,d,m,parent,x=0,y=0,z=0){const o=B.MeshBuilder.CreateBox("x",{width:w,height:h,depth:d},scene);o.material=m;o.parent=parent;o.position.set(x,y,z);return o;}
 function ball(d,m){const o=B.MeshBuilder.CreateSphere("o",{diameter:d,segments:8},scene);o.material=m;return o;}
 function makeFoe(kind){
- const air=kind==="jet"||kind==="boss",n=new B.TransformNode("foe",scene),e={n,air,kind,hp:{jet:5,tank:4,radar:8,ship:14,boss:80}[kind],cd:2+Math.random()*2};
+ const air=kind==="jet"||kind==="boss",n=new B.TransformNode("foe",scene),e={n,air,kind,hp:{jet:20,tank:4,radar:8,ship:14,boss:80}[kind],cd:2+Math.random()*2};
 const boss=kind==="boss";
  if(boss){box(6,5,34,dark,n);box(46,.8,9,red,n,0,0,-3);box(18,.6,5,red,n,0,0,-15);box(.8,8,6,red,n,-6,4,-14);box(.8,8,6,red,n,6,4,-14);for(const x of [-16,-8,8,16])box(2.5,2.5,6,boomMat,n,x,-1.5,-5);}
  else if(air){
@@ -454,7 +456,10 @@ const boss=kind==="boss";
 let sx=x,sz=z;if(kind==="ship")for(let i=0;i<300&&height(sx,sz)>0;i++){sx=wrap(x+(Math.random()-.5)*1400);sz=wrap(z+(Math.random()-.5)*1400);}
 if(!air&&kind!=="ship")for(let i=0;i<300&&height(sx,sz)<=0;i++){sx=wrap(x+(Math.random()-.5)*900);sz=wrap(z+(Math.random()-.5)*900);}
  n.position.set(sx,air?Math.max(height(x,z)+120,jet.position.y+(Math.random()-.5)*80):height(sx,sz),sz);
- e.dir=a+Math.PI;n.scaling.setAll(1.7);
+ e.dir=a+Math.PI;n.scaling.setAll(kind==="jet"?3.4:kind==="boss"?2.4:1.9);
+ if(kind==="jet"){box(.9,.5,9,dark,n,-3,0,-.5).rotation.y=-.5;box(.9,.5,9,dark,n,3,0,-.5).rotation.y=.5;
+  const nose=B.MeshBuilder.CreateCylinder("en",{height:4,diameterTop:0,diameterBottom:1.8},scene);nose.material=dark;nose.parent=n;nose.position.z=8.4;nose.rotation.x=Math.PI/2;
+  for(const x of [-.6,.6])box(.8,.8,2.5,boomMat,n,x,0,-8);}
  e.beam=B.MeshBuilder.CreateCylinder("beam",{height:120,diameter:5},scene);e.beam.material=tracer;e.beam.parent=n;e.beam.position.y=75;e.beam.setEnabled(false);
  foes.push(e);
 }
@@ -549,7 +554,7 @@ scene.onBeforeRenderObservable.add(()=>{
  for(const s of shots)if(s.t>0)for(const e of foes){
   if(e.dead)continue;
   const g=gap(e.n.position,s.m.position),along=Math.max(-45,Math.min(0,B.Vector3.Dot(g,s.v)/900));
-  if(g.subtract(s.v.scale(along/900)).length()<(e.kind==="boss"?40:e.air?16:20)){s.t=0;s.m.setEnabled(false);damageFoe(e,1);break;}
+  if(g.subtract(s.v.scale(along/900)).length()<(e.kind==="boss"?55:e.air?30:22)){s.t=0;s.m.setEnabled(false);damageFoe(e,1);break;}
  }
  /* bombs and missiles */
  for(const d of drops){
@@ -864,10 +869,13 @@ const bcam=new B.FreeCamera("bomb",V(0,0,0),scene);bcam.maxZ=12000;bcam.viewport
 let hold_=0;const spot=V(0,0,0);
 scene.activeCamera=cam;
 scene.onAfterAnimationsObservable.add(()=>{
- const dt=Math.min(engine.getDeltaTime()/1000,.05),b=drops.find(d=>d.t>0);
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),b=drops.find(d=>d.t>0),aim=b?null:bombAim();
  if(b){spot.copyFrom(b.m.position);hold_=3;}else if(!view3d)hold_-=dt;
- const show=hold_>0&&!view3d&&!intro&&!ground;
+ if(aim&&hold_<=0)spot.copyFrom(aim);
+ const show=(hold_>0||aim)&&!view3d&&!intro&&!ground;
  $("bcam").hidden=!show;
+ if(show){const near=aim&&hold_<=0&&foes.some(e=>!e.air&&gap(e.n.position,aim).length()<70);
+  $("bcam").innerHTML=aim&&hold_<=0?"💣 BOMB WILL HIT HERE<i>✛</i>"+(near?"<b>DROP NOW!</b>":""):"🎥 WEAPON CAM";}
  if(show){bcam.position.set(spot.x-Math.sin(yaw)*120,Math.max(spot.y+60,height(spot.x,spot.z)+110),spot.z-Math.cos(yaw)*120);bcam.setTarget(spot.clone());scene.activeCameras=[cam,bcam];}
  else if(scene.activeCameras.length){scene.activeCameras=[];scene.activeCamera=cam;}
 });
@@ -944,6 +952,53 @@ scene.onAfterRenderObservable.add(()=>{
 });
 $("low").addEventListener("click",landscape);$("high").addEventListener("click",landscape);
 function landscape(){try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{});}catch(e){}}
+/* ===== WHERE WILL IT HIT ===== */
+function bombAim(){
+ if(!started||ground||bombs<=0||view3d||intro||!foes.some(e=>!e.air&&gap(e.n.position,jet.position).length()<1300))return null;
+ const d=speed/3.6,p=jet.position.clone(),v=V(Math.sin(yaw)*d,-Math.sin(pitch)*d,Math.cos(yaw)*d);
+ for(let i=0;i<150;i++){v.y-=3;p.x+=v.x*.1;p.y+=v.y*.1;p.z+=v.z*.1;if(p.y<=height(wrap(p.x),wrap(p.z))+1)break;}
+ return p;
+}
+scene.onAfterRenderObservable.add(()=>{
+ if(!started||intro||ground)return;
+ /* bomb spot on the radar map */
+ const a=bombAim();
+ if(a){const g=gap(a,jet.position),x=132+(g.x*Math.cos(yaw)-g.z*Math.sin(yaw))*.066,y=132-(g.x*Math.sin(yaw)+g.z*Math.cos(yaw))*.066;
+  mn.strokeStyle="#ffe600";mn.lineWidth=4;mn.beginPath();mn.arc(x,y,11,0,7);mn.moveTo(x-17,y);mn.lineTo(x+17,y);mn.moveTo(x,y-17);mn.lineTo(x,y+17);mn.stroke();}
+ /* radar sweep */
+ const t=Date.now()/600;mn.strokeStyle="#4dff88aa";mn.lineWidth=3;mn.beginPath();mn.moveTo(132,132);mn.lineTo(132+Math.cos(t)*128,132+Math.sin(t)*128);mn.stroke();
+ mn.fillStyle="#9dffb0";mn.font="700 20px system-ui";mn.textAlign="center";mn.fillText("RADAR",132,28);
+ if(view3d)return;
+ const vp=new B.Viewport(0,0,innerWidth,innerHeight),proj=q=>B.Vector3.TransformCoordinates(q,cam.getViewMatrix()).z>0?B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),vp):null;
+ /* enemy strength bars */
+ for(const e of foes){e.max=e.max||e.hp;const s=proj(e.n.position);if(!s)continue;
+  mk.fillStyle="#000a";mk.fillRect(s.x-32,s.y+24,64,8);mk.fillStyle="#ff3b30";mk.fillRect(s.x-31,s.y+25,62*Math.max(0,e.hp/e.max),6);}
+ /* missile path and hit point */
+ if(missiles>0){
+  const locked=lockT>=1&&sel&&foes.includes(sel);
+  const q=locked?sel.n.position:jet.position.add(V(Math.sin(yaw)*Math.cos(pitch)*600,-Math.sin(pitch)*600,Math.cos(yaw)*Math.cos(pitch)*600));
+  const s=proj(q),o=proj(jet.position);if(!s||!o)return;
+  mk.strokeStyle=mk.fillStyle=locked?"#ff2020":"#ffe600";mk.lineWidth=2;mk.setLineDash([8,8]);mk.beginPath();mk.moveTo(o.x,o.y);mk.lineTo(s.x,s.y);mk.stroke();mk.setLineDash([]);
+  mk.font="800 26px system-ui";mk.fillText(locked?"✖":"✛",s.x,s.y+9);mk.font="700 12px system-ui";mk.fillText(locked?"MISSILE HITS HERE":"MISSILE PATH",s.x,s.y-18);
+ }
+});
+
+/* ===== JETS CANNOT PASS THROUGH EACH OTHER ===== */
+let bumpCd=0;
+scene.onBeforeRenderObservable.add(()=>{
+ if(!started||view3d||intro||ground)return;
+ bumpCd-=Math.min(engine.getDeltaTime()/1000,.05);
+ for(const e of foes){
+  if(!e.air)continue;
+  const p=jet.position,g=gap(e.n.position,p),d=g.length(),min=e.kind==="boss"?60:38;
+  if(d>=min)continue;
+  const n=d>.1?g.scale(1/d):V(1,0,0);
+  e.n.position.copyFrom(p.add(n.scale(min+4)));e.dir=Math.atan2(n.x,n.z);
+  p.addInPlace(n.scale(-8));p.y=Math.max(p.y,height(p.x,p.z)+30);
+  if(bumpCd<=0){bumpCd=1.5;explode(p.add(n.scale(min/2)),18);say("COLLISION!",2);talk("Collision! I hit the enemy jet!");damageFoe(e,10);hurt(30);}
+  break;
+ }
+});
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
 onresize=fit;fit();
