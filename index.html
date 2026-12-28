@@ -109,6 +109,7 @@ button:active{background:#2b86d1}
 }
 #done{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,420px);max-height:96%;overflow:auto;padding:12px;border:2px solid #ffd23f;border-radius:14px;background:#061426ee;text-align:center;z-index:5;line-height:1.5}
 #done button{margin:4px;min-width:120px;height:46px}#done button:disabled{opacity:.4}
+@media (orientation:landscape){#mis{top:144px!important;width:320px!important}#stat{top:160px!important;width:320px!important}#radar{top:176px!important}#tinfo{top:192px!important}#nav{top:224px!important}#msg{top:242px!important}}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -147,7 +148,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 19</div>
+<div>Version 20</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -193,20 +194,23 @@ function makeLand(sub){
  g.setVerticesData("position",p);g.setVerticesData("normal",nor);g.setVerticesData("color",col);
  g.material=mat(1,1,1,0);gnd=g;setTheatre();
 }
-const AREAS=[["mountain",1.5],["sea",0],["jungle",.5],["desert",.3],["sea",0]],TEX={};
+let water=null;
+const AREAS=[["mountain",1.5],["sea",.8],["jungle",.5],["desert",.3],["sea",.8]],TEX={};
 function setTheatre(){
  if(!gnd)return;const [name,h_]=AREAS[(level-1)%AREAS.length];HM=h_;
  const p=gnd.getVerticesData("position"),col=[],uv=[],nor=[];
  for(let i=0;i<p.length;i+=3){
   const x=p[i],z=p[i+2],h=height(x,z);p[i+1]=h;uv.push(x/700,z/700);
-  let c=name==="mountain"&&h<=0?[.45,.65,.95]:[1,1,1];
+  let c=name==="sea"&&h>60?[.55,.5,.46]:[1,1,1];
   if(Math.abs(((x+6000)%P)-2000)<150&&Math.abs(((z+6000)%P)-2000)<800&&!sea)c=[.55,.6,.5];
   col.push(c[0],c[1],c[2],1);
  }
  B.VertexData.ComputeNormals(p,gnd.getIndices(),nor);
- gnd.updateVerticesData("position",p);gnd.setVerticesData("normal",nor);gnd.setVerticesData("color",col);gnd.setVerticesData("uv",uv);
- if(!TEX[name])TEX[name]=new B.Texture(name+".jpg",scene);
- gnd.material.diffuseTexture=TEX[name];gnd.refreshBoundingInfo();
+ gnd.setVerticesData("position",p,true);gnd.setVerticesData("normal",nor);gnd.setVerticesData("color",col);gnd.setVerticesData("uv",uv);
+ const load=n=>TEX[n]||(TEX[n]=new B.Texture(n+".jpg",scene));
+ gnd.material.diffuseTexture=load(name==="sea"?"jungle":name);
+ if(!water){water=B.MeshBuilder.CreateGround("water",{width:12000,height:12000},scene);const m=mat(1,1,1,0),t=new B.Texture("sea.jpg",scene);t.uScale=t.vScale=24;m.diffuseTexture=t;water.material=m;water.position.y=.2;}
+ water.setEnabled(name==="sea");gnd.refreshBoundingInfo();
 }
 
 const road=mat(.16,.17,.19,0),line=mat(.9,.9,.85,0);
@@ -840,7 +844,7 @@ function drawPanel(){
 }
 scene.onBeforeRenderObservable.add(()=>{
  const i=(level-1)%NAMES.length;
- $("mis").textContent=started&&!intro?"MISSION "+level+": "+(level%5===0?"BOSS FIGHT":NAMES[i])+" | "+(needBase?"Return to base":"Destroy "+target()):"";
+ $("mis").textContent=started&&!intro?"MISSION "+(needBase?level-1:level)+": "+(needBase?NAMES[(level+NAMES.length-2)%NAMES.length]:level%5===0?"BOSS FIGHT":NAMES[i])+" | "+(needBase?"Complete! Land or tap Next":"Destroy "+target()):"";
  const k=Math.max(0,(speed-180)/720),len=k*4+(keys.fast?1.8:0);
  for(const [m,g] of burners){m.setEnabled(len>.2);const h=len*(.9+Math.random()*.2);m.scaling.set(.7+k*.6,Math.max(.01,h),1);m.position.set(g.position.x,g.position.y-h*.42,-.1);}
  if(cockpit&&started)drawPanel();
