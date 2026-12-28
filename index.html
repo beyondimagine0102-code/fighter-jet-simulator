@@ -76,11 +76,29 @@ button:active{background:#2b86d1}
 #mwarn{position:fixed;top:54%;width:100%;text-align:center;font-weight:900;font-size:22px;color:#fff;background:#c00c;padding:6px 0;pointer-events:none}
 .map3d #boss,.map3d #mwarn,.intro #boss{display:none}
 </style>
-</head>
+<style>
+#rot{display:none}
+@media (orientation:portrait){#rot{display:block;position:fixed;top:2px;left:0;width:100%;text-align:center;font:800 13px system-ui;color:#ffd23f;text-shadow:0 1px 3px #000;pointer-events:none;z-index:9}}
+@media (orientation:landscape){
+#hud{font-size:14px}#pilot{top:48px;width:60px;height:60px}#fuel{left:86px!important;top:50px!important;height:70px!important;width:18px!important}#fuel b{top:72px}
+#mini{width:104px!important;height:104px!important}#mute{left:42%!important}#radio{left:54%!important;top:8px!important}
+#mis{top:56px!important}#stat{top:72px!important;width:100%}#radar{top:90px!important}#msg{top:30%!important}#sub{top:40%!important}#boss{top:110px!important}
+#stick{width:34%!important;height:62%!important}
+#ctl button{width:56px!important;height:56px!important;font-size:10px!important}
+#ctl [data-k=fire]{width:84px!important;height:84px!important;right:10px!important;bottom:10px!important;font-size:16px!important}
+#ctl [data-k=msl]{right:100px!important;bottom:8px!important}#ctl [data-k=bomb]{right:100px!important;bottom:70px!important}
+#ctl [data-k=fast]{right:12px!important;bottom:100px!important}#ctl [data-k=slow]{right:12px!important;bottom:162px!important}
+#view{right:74px!important;bottom:178px!important}#roll{right:164px!important;bottom:8px!important}#loop{right:164px!important;bottom:70px!important}
+#flare{right:100px!important;bottom:132px!important}#tgt{right:164px!important;bottom:132px!important}
+#ctl [data-k=up]{left:176px!important;bottom:70px!important}#ctl [data-k=down]{left:176px!important;bottom:8px!important}#turn{left:238px!important;bottom:8px!important}
+#panel{height:220vh!important;top:-85vh!important}#brief{top:34%!important;left:25%!important;right:25%!important}
+#menu{justify-content:flex-start!important;flex-flow:row wrap!important;align-content:center}#menu h1,#menu>div:not([id]){width:100%;text-align:center}#jets{grid-template-columns:repeat(4,1fr)!important}
+}
+</style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
-<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="brief" hidden></div><div id="calls" hidden><button data-c="may">🚨 MAYDAY (emergency landing)</button><button data-c="fuel">⛽ Request fuel tanker</button><button data-c="where">📍 Where is the enemy?</button><button data-c="x">Close</button></div><div id="bcam" hidden>💣 BOMB CAM</div><div id="boss" hidden><i></i></div><div id="mwarn" hidden></div><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
+<canvas id="walk" width="512" height="1024" hidden style="position:fixed;pointer-events:none;transform:scaleX(-1)"></canvas><div id="brief" hidden></div><div id="calls" hidden><button data-c="may">🚨 MAYDAY (emergency landing)</button><button data-c="fuel">⛽ Request fuel tanker</button><button data-c="where">📍 Where is the enemy?</button><button data-c="x">Close</button></div><div id="bcam" hidden>🎥 WEAPON CAM</div><div id="boss" hidden><i></i></div><div id="mwarn" hidden></div><div id="rot">↻ Turn phone sideways (auto-rotate ON)</div><div id="mis"></div><div id="sub"></div><div id="warn"></div><div id="nav"></div><div id="fuelbox" hidden><button id="air" style="background:#1668a8">⛽ REFUEL IN AIR<br>tanker (blue T)</button><button id="gnd" style="background:#1f8f4e">🛬 LAND AT BASE<br>runway (green H)</button></div><button id="skip" hidden>Skip ▶</button>
 <div id="hud">ALT <span id="alt">0</span> m<br>SPEED <span id="spd">0</span> km/h</div>
 <div id="pilot"></div>
 <canvas id="marks"></canvas>
@@ -88,6 +106,7 @@ button:active{background:#2b86d1}
 <div id="ui" hidden>
 <div id="stick"></div><div id="base"></div><div id="knob"></div>
 <div id="ctl">
+<button id="tgt" style="right:176px;bottom:96px;background:#0a7d5cdd">NEXT<br>TARGET</button>
 <button id="flare" style="right:166px;bottom:162px;background:#d46a00dd">FLARE<br>6</button>
 <button id="turn" style="left:88px;bottom:232px;background:#8a2bb8cc">🔄 TURN<br>TO ENEMY</button>
 <button data-k="up" style="left:12px;bottom:268px;background:#1d6fb8cc">▲ UP</button>
@@ -112,7 +131,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 14</div>
+<div>Version 15</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -402,7 +421,7 @@ scene.onBeforeRenderObservable.add(()=>{
  if(cockpit){
   cam.position.copyFrom(at(0,1.45,2.9));
   cam.upVector=B.Vector3.TransformNormal(V(0,1,0),w);
-  cam.setTarget(at(0,-2.4,13));
+  cam.setTarget(at(0,innerWidth>innerHeight?0:-2.4,13));
  }else{
   const hx=Math.sin(yaw),hz=Math.cos(yaw);
   cam.upVector=V(0,1,0);
@@ -468,13 +487,19 @@ function dropBomb(){
  drops.push({m,v:V(Math.sin(yaw)*d,-Math.sin(pitch)*d,Math.cos(yaw)*d),bomb:true,t:12});
  hit("bandpass",1400,.8,1);
 }
+let sel=null,lockT=0,side=1;
+const inCone=e=>{const g=gap(e.n.position,jet.position);return g.length()<1800&&B.Vector3.Dot(g.normalizeToNew(),V(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)))>.82;};
 function fireMissile(){
- const m=box(.8,.8,5,boomMat,null);m.position.copyFrom(jet.position);
- const f=V(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
- let target=null,best=.5;
- for(const e of foes){const g=gap(e.n.position,jet.position),c=B.Vector3.Dot(g.normalizeToNew(),f);if(c>best&&g.length()<1800){best=c;target=e;}}
- if(!target){let d=1800;for(const e of foes){const l=gap(e.n.position,jet.position).length();if(l<d){d=l;target=e;}}}
- drops.push({m,v:f.scale(350),target,t:8});hit("bandpass",900,3,1.4);
+ const m=new B.Mesh("msl",scene);side=-side;m.position.set(jet.position.x+Math.cos(yaw)*4*side,jet.position.y-1.5,jet.position.z-Math.sin(yaw)*4*side);
+ const part=(o,mt,z)=>{o.material=mt;o.parent=m;o.position.z=z;o.rotation.x=Math.PI/2;return o;};
+ part(B.MeshBuilder.CreateCylinder("a",{height:8,diameter:1.2},scene),white,0);
+ part(B.MeshBuilder.CreateCylinder("b",{height:2.2,diameterTop:0,diameterBottom:1.2},scene),red,5.1);
+ part(B.MeshBuilder.CreateCylinder("c",{height:4,diameterTop:1.3,diameterBottom:0},scene),boomMat,-6);
+ for(const z of [-3,2]){box(3.6,.15,1.2,dark,m,0,0,z);box(.15,3.6,1.2,dark,m,0,0,z);}
+ const f=V(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)),target=lockT>=1&&sel&&!sel.dead?sel:null;
+ m.lookAt(m.position.add(f));
+ say(target?"Fox two! Missile locked":"No lock: missile flies straight",2);
+ drops.push({m,v:f.scale(110),s:110,trail:0,target,t:9});hit("bandpass",900,3,1.4);
 }
 const marker=B.MeshBuilder.CreateTorus("aim",{diameter:30,thickness:2,tessellation:24},scene);marker.material=tracer;
 
@@ -530,7 +555,9 @@ scene.onBeforeRenderObservable.add(()=>{
  for(const d of drops){
   d.t-=dt;
   if(d.bomb)d.v.y-=30*dt;
-  else if(d.target&&!d.target.dead){d.v=gap(d.target.n.position,d.m.position).normalize().scale(420);}
+  else if(d.target&&!d.target.dead){d.v=gap(d.target.n.position,d.m.position).normalize().scale(d.s);}
+  if(!d.bomb){d.s=Math.min(380,d.s+160*dt);d.v.normalize().scaleInPlace(d.s);d.trail-=dt;
+   if(d.trail<=0){d.trail=.05;const sm=ball(2.2,smoke);sm.position.copyFrom(d.m.position);fx.push({m:sm,t:0,life:1,size:1.2,v:V(0,0,0)});}}
   const q=d.m.position;q.addInPlace(d.v.scale(dt));q.x=wrap(q.x);q.z=wrap(q.z);
   if(!d.bomb)d.m.lookAt(q.add(d.v));
   const near=foes.find(e=>!e.dead&&gap(e.n.position,q).length()<(e.kind==="boss"?45:d.bomb?25:22));
@@ -694,7 +721,7 @@ scene.onBeforeRenderObservable.add(()=>{
 const LABEL={boss:"enemy boss bomber",jet:"enemy jet",tank:"enemy tank",radar:"radar station",ship:"enemy warship"};
 function target(){const n={};(foes.length?foes.map(e=>e.kind):LEVELS[(level-1)%LEVELS.length]).forEach(k=>n[k]=(n[k]||0)+1);
  return Object.keys(n).map(k=>n[k]+" "+LABEL[k]+(n[k]>1?"s":"")).join(", ");}
-const NAMES=["Air Intercept","Tank Strike","Destroy the Radar","Sink the Warship","Battlefield","Final Strike"];
+const NAMES=["First Strike","Tank Strike","Destroy the Radar","Sink the Warship","Battlefield","Final Strike"];
 function brief(){
  const i=(level-1)%NAMES.length,air=LEVELS[i].every(k=>k==="jet");
  $("brief").innerHTML="<b>MISSION "+level+": "+NAMES[i]+"</b><br>Destroy "+target()+"<br>"+(air?"Use FIRE or MISSILE":"Use BOMB or MISSILE");
@@ -837,7 +864,7 @@ const bcam=new B.FreeCamera("bomb",V(0,0,0),scene);bcam.maxZ=12000;bcam.viewport
 let hold_=0;const spot=V(0,0,0);
 scene.activeCamera=cam;
 scene.onAfterAnimationsObservable.add(()=>{
- const dt=Math.min(engine.getDeltaTime()/1000,.05),b=drops.find(d=>d.bomb&&d.t>0);
+ const dt=Math.min(engine.getDeltaTime()/1000,.05),b=drops.find(d=>d.t>0);
  if(b){spot.copyFrom(b.m.position);hold_=3;}else if(!view3d)hold_-=dt;
  const show=hold_>0&&!view3d&&!intro&&!ground;
  $("bcam").hidden=!show;
@@ -877,6 +904,46 @@ scene.onBeforeRenderObservable.add(()=>{
  const danger=inbound.some(x=>!x.lost);$("mwarn").hidden=!danger;
  if(danger){const d=Math.round(gap(inbound[0].m.position,p).length());$("mwarn").textContent="⚠ MISSILE "+d+" m: press FLARE or ROLL";beepT-=dt;if(beepT<=0){beepT=Math.max(.12,d/1500);beep();}}
 });
+/* ===== TARGET LOCK ===== */
+let lockBeep=0;
+$("tgt").onclick=()=>{if(!foes.length)return;sel=foes[(foes.indexOf(sel)+1)%foes.length];lockT=0;talk("Target selected: "+LABEL[sel.kind]);};
+scene.onBeforeRenderObservable.add(()=>{
+ if(!started||view3d||intro||ground){lockT=0;return;}
+ const dt=Math.min(engine.getDeltaTime()/1000,.05);
+ if(!foes.includes(sel)){sel=foes[0]||null;lockT=0;}
+ if(!sel||!inCone(sel)){lockT=0;return;}
+ const old=lockT;lockT+=dt/1.2;lockBeep-=dt;
+ if(lockBeep<=0){lockBeep=lockT>=1?.6:.2;beep();}
+ if(old<1&&lockT>=1)talk("Target locked.");
+});
+scene.onAfterRenderObservable.add(()=>{
+ if(!started||view3d||intro||ground||!sel||!foes.includes(sel))return;
+ const q=sel.n.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix());if(v.z<=0)return;
+ const p=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),new B.Viewport(0,0,innerWidth,innerHeight));
+ const r=lockT>=1?30:60-Math.min(1,lockT)*28;mk.strokeStyle=mk.fillStyle=lockT>=1?"#ff2020":"#ffffff";mk.lineWidth=3;
+ mk.beginPath();mk.moveTo(p.x,p.y-r);mk.lineTo(p.x+r,p.y);mk.lineTo(p.x,p.y+r);mk.lineTo(p.x-r,p.y);mk.closePath();mk.stroke();
+ mk.font="800 15px system-ui";mk.fillText(lockT>=1?"LOCKED: FIRE MISSILE":lockT>0?"LOCKING...":"TURN TOWARD TARGET",p.x,p.y+r+18);
+});
+
+/* ===== COCKPIT MOVEMENT + LANDSCAPE ===== */
+let sx_=0,sy_=0;
+const GRIP=[398,1190,440,1165,510,1168,535,1200,520,1250,505,1290,510,1380,530,1470,540,1530,405,1530,415,1460,435,1380,430,1270,400,1230];
+function gripPath(){cp.beginPath();for(let i=0;i<GRIP.length;i+=2)cp.lineTo(GRIP[i],GRIP[i+1]);cp.closePath();}
+scene.onAfterRenderObservable.add(()=>{
+ if(!started||!cockpit||intro)return;
+ sx_+=((keys.right?1:keys.left?-1:0)-sx_)*.15;sy_+=((keys.up?1:keys.down?-1:0)-sy_)*.15;
+ if(cimg.complete&&cimg.naturalWidth){
+  cp.save();gripPath();cp.fillStyle="#101215";cp.fill();
+  cp.translate(468,1525+sy_*28);cp.rotate(sx_*.2);cp.scale(1,1-sy_*.1);cp.translate(-468,-1525);
+  gripPath();cp.save();cp.clip();cp.drawImage(cimg,0,0,941,1672);cp.restore();
+  cp.fillStyle="#2b3326";for(let i=0;i<4;i++){cp.beginPath();cp.ellipse(505-i*4,1235+i*27,38,15,-.25,0,7);cp.fill();}
+  cp.beginPath();cp.ellipse(540,1330,34,70,-.5,0,7);cp.fill();cp.restore();
+ }
+ const shake=ground&&speed<20?0:(keys.fast?4:1.2),wide=innerWidth>innerHeight;
+ $("panel").style.transform="translate("+(Math.random()-.5)*shake+"px,calc("+(wide?0:-12)+"% + "+(pitch*26+(Math.random()-.5)*shake)+"px)) rotate("+(-bank*7)+"deg) scale(1.07)";
+});
+$("low").addEventListener("click",landscape);$("high").addEventListener("click",landscape);
+function landscape(){try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{});}catch(e){}}
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
 onresize=fit;fit();
