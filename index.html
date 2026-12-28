@@ -148,7 +148,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 20</div>
+<div>Version 21</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -163,7 +163,7 @@ const B=BABYLON,V=(x,y,z)=>new B.Vector3(x,y,z),C=(r,g,b)=>new B.Color3(r,g,b);
 const engine=new B.Engine($("c"),true),scene=new B.Scene(engine);
 scene.clearColor=new B.Color4(.78,.86,.93,1);
 scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogDensity=.00035;scene.fogColor=C(.78,.86,.93);
-const cam=new B.FreeCamera("cam",V(0,0,0),scene);cam.minZ=.1;cam.maxZ=12000;cam.fov=1;
+const cam=new B.FreeCamera("cam",V(0,0,0),scene);cam.minZ=1;cam.maxZ=12000;cam.fov=1;
 const hemi=new B.HemisphericLight("h",V(0,1,0),scene);hemi.intensity=.65;hemi.groundColor=C(.3,.3,.35);
 new B.DirectionalLight("s",V(-.6,-.7,.4),scene).intensity=1.1;
 
@@ -194,13 +194,22 @@ function makeLand(sub){
  g.setVerticesData("position",p);g.setVerticesData("normal",nor);g.setVerticesData("color",col);
  g.material=mat(1,1,1,0);gnd=g;setTheatre();
 }
-let water=null;
+let water=null,landMat=null,seaMat=null;
+/* sea area only: sand beach + white surf line so land and water never look alike */
+class Shore extends B.MaterialPluginBase{
+ constructor(m){super(m,"Shore",200,{});this._enable(true);}
+ getClassName(){return "Shore";}
+ getCustomCode(type){return type==="fragment"?{CUSTOM_FRAGMENT_BEFORE_FOG:`
+  float sy=vPositionW.y;
+  color.rgb=mix(vec3(.87,.76,.50),color.rgb,smoothstep(7.,10.,sy));
+  color.rgb=mix(vec3(.97,.99,1.),color.rgb,smoothstep(1.6,2.6,sy));`}:null;}
+}
 const AREAS=[["mountain",1.5],["sea",.8],["jungle",.5],["desert",.3],["sea",.8]],TEX={};
 function setTheatre(){
  if(!gnd)return;const [name,h_]=AREAS[(level-1)%AREAS.length];HM=h_;
  const p=gnd.getVerticesData("position"),col=[],uv=[],nor=[];
  for(let i=0;i<p.length;i+=3){
-  const x=p[i],z=p[i+2],h=height(x,z);p[i+1]=h;uv.push(x/700,z/700);
+  const x=p[i],z=p[i+2],h=height(x,z);p[i+1]=name==="sea"&&h<=0?-14:h;uv.push(x/700,z/700);
   let c=name==="sea"&&h>60?[.55,.5,.46]:[1,1,1];
   if(Math.abs(((x+6000)%P)-2000)<150&&Math.abs(((z+6000)%P)-2000)<800&&!sea)c=[.55,.6,.5];
   col.push(c[0],c[1],c[2],1);
@@ -208,12 +217,14 @@ function setTheatre(){
  B.VertexData.ComputeNormals(p,gnd.getIndices(),nor);
  gnd.setVerticesData("position",p,true);gnd.setVerticesData("normal",nor);gnd.setVerticesData("color",col);gnd.setVerticesData("uv",uv);
  const load=n=>TEX[n]||(TEX[n]=new B.Texture(n+".jpg",scene));
+ if(!landMat){landMat=gnd.material;seaMat=mat(1,1,1,0);new Shore(seaMat);}
+ gnd.material=name==="sea"?seaMat:landMat;
  gnd.material.diffuseTexture=load(name==="sea"?"jungle":name);
  if(!water){water=B.MeshBuilder.CreateGround("water",{width:12000,height:12000},scene);const m=mat(1,1,1,0),t=new B.Texture("sea.jpg",scene);t.uScale=t.vScale=24;m.diffuseTexture=t;water.material=m;water.position.y=.2;}
  water.setEnabled(name==="sea");gnd.refreshBoundingInfo();
 }
 
-const road=mat(.16,.17,.19,0),line=mat(.9,.9,.85,0);
+const road=mat(.16,.17,.19,0),line=mat(.9,.9,.85,0);road.zOffset=-4;line.zOffset=-8;
 for(const ox of [-P,0,P])for(const oz of [-P,0,P]){
  B.MeshBuilder.CreateGround("rw",{width:45,height:1400},scene).material=road;
  const r=scene.meshes[scene.meshes.length-1];r.position.set(ox,.4,oz);
