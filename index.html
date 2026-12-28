@@ -96,6 +96,7 @@ button:active{background:#2b86d1}
 }
 #bcam i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;font-style:normal;color:#ff3030}
 #bcam b{position:absolute;bottom:2px;left:0;width:100%;text-align:center;font-size:18px;color:#ff3030}
+@media (orientation:landscape){#atk{left:auto!important;right:240px!important;bottom:70px!important}}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -108,6 +109,7 @@ button:active{background:#2b86d1}
 <div id="ui" hidden>
 <div id="stick"></div><div id="base"></div><div id="knob"></div>
 <div id="ctl">
+<button id="atk" hidden style="left:88px;bottom:308px;background:#e01010">🎯 ATTACK<br>SHOOTER</button>
 <button id="tgt" style="right:176px;bottom:96px;background:#0a7d5cdd">NEXT<br>TARGET</button>
 <button id="flare" style="right:166px;bottom:162px;background:#d46a00dd">FLARE<br>6</button>
 <button id="turn" style="left:88px;bottom:232px;background:#8a2bb8cc">🔄 TURN<br>TO ENEMY</button>
@@ -133,7 +135,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 16</div>
+<div>Version 17</div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -850,13 +852,14 @@ scene.onAfterRenderObservable.add(()=>{
  mk.fillStyle="#4dff88";mk.font="800 15px system-ui";mk.fillText("YOU ▼",s.x,s.y);
 });
 /* ===== TURN BACK TO ENEMY ===== */
-let turning=0;
-$("turn").onclick=()=>{if(!ground&&foes.length){turning=5;landing=0;docked=false;talk("Coming around.");}};
+let turning=0,turnTo=null,shooter=null;
+$("turn").onclick=()=>{turnTo=null;if(!ground&&foes.length){turning=5;landing=0;docked=false;talk("Coming around.");}};
 scene.onBeforeRenderObservable.add(()=>{
  if(turning<=0||view3d||intro)return;
  const dt=Math.min(engine.getDeltaTime()/1000,.05),p=jet.position;let n=null,d=1e9;
  for(const e of foes){const l=gap(e.n.position,p).length();if(l<d){d=l;n=e;}}
  turning-=dt;
+ if(turnTo&&foes.includes(turnTo))n=turnTo;
  if(!n||ground||keys.left||keys.right){turning=0;return;}
  const g=gap(n.n.position,p),a=Math.atan2(g.x,g.z)-yaw,diff=Math.atan2(Math.sin(a),Math.cos(a));
  yaw+=Math.max(-2*dt,Math.min(2*dt,diff));
@@ -898,7 +901,7 @@ scene.onBeforeRenderObservable.add(()=>{
   mcd-=dt;
   if(mcd<=0&&!inbound.length){
    const e=foes.find(e=>{const d=gap(e.n.position,p).length();return e.kind!=="tank"&&d>250&&d<1500;});
-   if(e){const m=box(1.2,1.2,7,boomMat,null);m.position.copyFrom(e.n.position);inbound.push({m,t:11,lost:false,trail:0});mcd=e.kind==="boss"?6:Math.max(7,13-level);talk("Missile incoming!");}
+   if(e){const m=box(1.2,1.2,7,boomMat,null);m.position.copyFrom(e.n.position);shooter=e;inbound.push({m,t:11,lost:false,trail:0});mcd=e.kind==="boss"?6:Math.max(7,13-level);talk("Missile incoming!");}
   }
  }
  for(let i=inbound.length-1;i>=0;i--){
@@ -998,6 +1001,19 @@ scene.onBeforeRenderObservable.add(()=>{
   if(bumpCd<=0){bumpCd=1.5;explode(p.add(n.scale(min/2)),18);say("COLLISION!",2);talk("Collision! I hit the enemy jet!");damageFoe(e,10);hurt(30);}
   break;
  }
+});
+/* ===== ATTACK WHOEVER FIRED ===== */
+$("atk").onclick=()=>{
+ if(ground||!foes.includes(shooter))return;
+ sel=turnTo=shooter;lockT=0;turning=6;landing=0;docked=false;talk("Engaging the shooter.");
+ if(!shooter.air)say("Shooter is on the ground: press DOWN to aim",3);
+};
+scene.onAfterRenderObservable.add(()=>{
+ const on=started&&!intro&&!ground&&foes.includes(shooter);$("atk").hidden=!on;
+ if(!on||view3d)return;
+ const q=shooter.n.position;if(B.Vector3.TransformCoordinates(q,cam.getViewMatrix()).z<=0)return;
+ const p=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),new B.Viewport(0,0,innerWidth,innerHeight));
+ mk.fillStyle="#ff2020";mk.font="900 16px system-ui";mk.fillText("🎯 SHOOTER",p.x,p.y-44);
 });
 engine.runRenderLoop(()=>scene.render());
 function fit(){engine.resize();cam.fovMode=innerWidth<innerHeight?B.Camera.FOVMODE_HORIZONTAL_FIXED:B.Camera.FOVMODE_VERTICAL_FIXED;}
