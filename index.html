@@ -117,6 +117,17 @@ button:active{background:#2b86d1}
 #guide small{display:block;font-size:11px;color:#7fe3ff}#guide b{display:block;font-size:15px;color:#ffe600}
 #boss{top:290px}
 @media (orientation:landscape){#guide{top:56px;width:min(44%,340px)}#boss{top:118px!important}}
+</style>
+<style>
+#menu #lang{width:100%;text-align:center}#menu #lang button{width:104px;height:40px;font-size:15px}#menu #lang button.on{border:3px solid #9dffb0;background:#1f8f4e}
+#ctl [data-k=bomb],#ctl [data-k=msl],#roll,#loop{line-height:1.15;font-weight:900}
+#ctl [data-k=bomb]{background:#ffc400!important;color:#000;border:3px solid #fff}
+#ctl [data-k=msl]{background:#8e24e8!important;border:3px solid #fff}
+#turn{background:#555c!important}
+#ctl [data-k=bomb]::before,#ctl [data-k=msl]::before,#roll::before,#loop::before{display:block;font-size:22px;line-height:1.1}
+#ctl [data-k=bomb]::before{content:"💣"}#ctl [data-k=msl]::before{content:"🚀"}
+#roll::before{content:"↻"}#loop::before{content:"➰"}
+#roll{background:#007c91!important}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -155,7 +166,8 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 22</div>
+<div>Version 23</div>
+<div id="lang">Instructions: <button data-l="en">English</button> <button data-l="hi">हिन्दी</button></div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
 <div id="bases" hidden style="display:flex;gap:8px"><button data-b="0" class="on">🛫 Airbase</button><button data-b="1"><img src="carrier.jpg" alt="">Carrier at sea</button></div>
@@ -388,6 +400,9 @@ $("loop").onclick=()=>{if(!ground&&!looping&&jet.position.y>height(jet.position.
 $("go").onclick=()=>{auto=true;};
 function face(i){$("pilot").style.backgroundPosition=(i*100/6)+"% 0";}
 function react(i,t){face(i);hold=t;}
+const langBtns=document.querySelectorAll("[data-l]");
+const setLang=v=>{lang=v;try{localStorage.setItem("jetLang",v);}catch(e){}langBtns.forEach(b=>b.classList.toggle("on",b.dataset.l===v));};
+langBtns.forEach(b=>b.onclick=()=>setLang(b.dataset.l));setLang(lang);
 $("tap").onclick=()=>{$("tap").hidden=true;$("bases").hidden=$("jets").hidden=$("high").hidden=$("low").hidden=false;track("menu");};
 
 const keys={};
@@ -403,7 +418,11 @@ let flares=6,fuel=100,landing=0,needBase=false,docked=false,view3d=false,started
 const GY=2.2;
 jet.position.set(0,GY,-650);
 function toRunway(){fuel=100;landing=0;docked=false;looping=0;auto=false;climb=0;landed=false;jet.position.set(0,GY,-650);speed=pitch=yaw=bank=roll=0;rolling=false;ground=true;}
-function say(t,sec){$("msg").textContent=t;msgTime=sec;const v=VOICE.find(v=>t.startsWith(v[0]));if(v)talk(v[1]);}
+let lang="en";try{if(localStorage.getItem("jetLang")==="hi")lang="hi";}catch(e){}
+const L=(en,hi)=>lang==="hi"?hi:en;
+const HI=[["Off the runway! Try again","रनवे से बाहर! फिर कोशिश करें"],["Great landing! Hold SPEED − to brake","बढ़िया लैंडिंग! रुकने के लिए SPEED − दबाए रखें"],["Crashed! Try again","क्रैश! फिर कोशिश करें"],["Shot down! Retry level","जेट गिर गया! फिर खेलें, लेवल"],["Guided bomb away!","गाइडेड बम छोड़ा!"],["Fox two! Missile locked","मिसाइल लॉक होकर छूटी"],["No lock: missile flies straight","लॉक नहीं: मिसाइल सीधी जाएगी"],["STARTED","शुरू"],["MISSION COMPLETE","मिशन पूरा"],["MISSION","मिशन"],["LEVEL CLEAR!","लेवल पूरा!"],["Drag to rotate and zoom","घुमाने और ज़ूम के लिए खींचें"],["Auto landing. Move the stick to cancel","ऑटो लैंडिंग। रद्द करने के लिए स्टिक हिलाएँ"],["Auto landing off","ऑटो लैंडिंग बंद"],["Low fuel! Fly to the blue TANKER","ईंधन कम! नीले TANKER के पास जाएँ"],["Base: refueling","बेस: ईंधन भर रहा है"],["Refueling","ईंधन भर रहा है"],["Tank full!","टंकी भर गई!"],["NO FUEL! Press LAND","ईंधन खत्म! LAND दबाएँ"],["Touchdown!","लैंडिंग हो गई!"],["Ready! Tap TAKE OFF","तैयार! TAKE OFF दबाएँ"],["Enemy ahead. FIRE!","दुश्मन सामने है। FIRE!"],["Dodged!","बच गए!"],["COLLISION!","टक्कर!"],["Shooter is on the ground: press DOWN to aim","हमलावर ज़मीन पर है: निशाने के लिए DOWN दबाएँ"],["Area:","इलाका:"],["MOUNTAIN! PRESS ▲ UP","पहाड़! ▲ UP दबाएँ"],["CLIMBING","ऊपर जा रहे हैं"],["DESCENDING","नीचे जा रहे हैं"],["press FLARE or ROLL","FLARE या ROLL दबाएँ"],["MISSILE","मिसाइल"]];
+const tr=t=>lang==="hi"?HI.reduce((x,[en,hi])=>x.replace(en,hi),t):t;
+function say(t,sec){$("msg").textContent=tr(t);msgTime=sec;const v=VOICE.find(v=>t.startsWith(v[0]));if(v)talk(v[1]);}
 const VOICE=[["LEVEL CLEAR! Press","All targets destroyed. Returning to base."],["LEVEL CLEAR","All targets destroyed. Good job!"],["Low fuel","Fuel is low. Heading to the tanker."],["Tank full","Tank is full. Back to the fight."],["NO FUEL","Mayday! Engine flame out!"],["Auto landing.","Tower, requesting landing."],["Touchdown","Touchdown. Smooth landing."],["Great landing","Touchdown. Smooth landing."],["Ready","Jet is ready. Let's go again."],["Crashed","Mayday! Mayday!"],["Shot down","I'm hit! Ejecting!"]];
 let lastLine="",lastAt=0,subT=0;
 function talk(line){
@@ -798,6 +817,7 @@ function brief(){
  const i=(level-1)%NAMES.length,air=LEVELS[i].every(k=>k==="jet");
  $("brief").innerHTML="<b>MISSION "+level+": "+NAMES[i]+"</b><br>Destroy "+target()+"<br>"+(air?"Use FIRE or MISSILE":"Use BOMB or MISSILE");
  if(level%5===0){$("brief").innerHTML="<b>⚠ BOSS FIGHT</b><br>Destroy the boss bomber<br>Use MISSILE and FIRE";talk("Warning! Huge enemy bomber ahead.");}
+ if(lang==="hi")$("brief").innerHTML="<b>"+(level%5===0?"⚠ बॉस से मुकाबला":"मिशन "+level)+"</b><br>"+(level%5===0?"बॉस बॉम्बर को गिराएँ<br>MISSILE और FIRE चलाएँ":"सभी दुश्मन टारगेट नष्ट करें<br>"+(air?"FIRE या MISSILE चलाएँ":"BOMB या MISSILE चलाएँ"));
  $("brief").hidden=false;setTimeout(()=>$("brief").hidden=true,6000);
 }
 /* ===== AFTERBURNER ===== */
@@ -882,7 +902,7 @@ scene.onBeforeRenderObservable.add(()=>{
  let danger=false;
  if(!ground&&!landing)for(let d=100;d<=600;d+=100)if(height(p.x+Math.sin(yaw)*d,p.z+Math.cos(yaw)*d)+15>p.y-Math.sin(pitch)*d){danger=true;break;}
  if(danger)talk("Pull up! Mountain ahead!");
- $("warn").textContent=danger?"⚠ MOUNTAIN! PRESS ▲ UP":!ground&&tilt<-.15?"▲ CLIMBING":!ground&&tilt>.15?"▼ DESCENDING":"";
+ $("warn").textContent=tr(danger?"⚠ MOUNTAIN! PRESS ▲ UP":!ground&&tilt<-.15?"▲ CLIMBING":!ground&&tilt>.15?"▼ DESCENDING":"");
 });
 /* ===== FUEL CHOICE + DIRECTIONS ===== */
 function arrow(g){const a=Math.atan2(g.x,g.z)-yaw,d=Math.atan2(Math.sin(a),Math.cos(a));return Math.abs(d)<.3?"▲ ahead":Math.abs(d)>2.6?"▼ behind":d>0?"▶ right":"◀ left";}
@@ -937,7 +957,7 @@ function mainFoe(){
  if(sel&&!sel.dead&&foes.includes(sel))return sel;
  let n=null,d=1e9;for(const e of foes){const l=gap(e.n.position,jet.position).length();if(l<d){d=l;n=e;}}return n;
 }
-function kindTag(e){return e.air?"✈ હવામાં (AIR)":e.kind==="ship"||e.kind==="sub"?"🌊 દરિયામાં (SEA)":"⬇ જમીન પર (GROUND)";}
+function kindTag(e){return e.air?L("✈ IN AIR","✈ हवा में"):e.kind==="ship"||e.kind==="sub"?L("🌊 AT SEA","🌊 समुद्र में"):L("⬇ ON GROUND","⬇ ज़मीन पर");}
 const guide=document.createElement("button");guide.id="guide";guide.hidden=true;document.body.appendChild(guide);
 let idle=0;
 guide.onclick=()=>{
@@ -950,21 +970,21 @@ scene.onBeforeRenderObservable.add(()=>{
  const dt=Math.min(engine.getDeltaTime()/1000,.05),e=mainFoe();
  let top="",step="";
  if(needBase){
-  top="✅ મિશન "+(level-1)+" પૂરું!";
-  step=landing?"🛬 બેઝ પર ઉતરી રહ્યા છો, સ્ટિક ન અડો":ground?"બેઝ પર આરામ: થોડી રાહ જુઓ":"👉 આગળના મિશન માટે અહીં દબાવો";
+  top=L("✅ MISSION "+(level-1)+" COMPLETE!","✅ मिशन "+(level-1)+" पूरा!");
+  step=landing?L("🛬 Landing at base, don't touch the stick","🛬 बेस पर उतर रहे हैं, स्टिक न छुएँ"):ground?L("Resting at base, please wait","बेस पर आराम, थोड़ा रुकें"):L("👉 Tap here for the next mission","👉 अगले मिशन के लिए यहाँ दबाएँ");
   // open the choice again if the player is just flying around
   idle=landing||ground||!$("done").hidden?0:idle+dt;
   if(idle>8){idle=0;done(false);}
- }else if(ground){top="મિશન "+level;step="👉 TAKE OFF દબાવો";}
- else if(!e){top="મિશન "+level;step="⏳ નવા દુશ્મન આવી રહ્યા છે...";}
+ }else if(ground){top=L("MISSION ","मिशन ")+level;step=L("👉 Tap TAKE OFF","👉 TAKE OFF दबाएँ");}
+ else if(!e){top=L("MISSION ","मिशन ")+level;step=L("⏳ New enemies coming...","⏳ नए दुश्मन आ रहे हैं...");}
  else{
   const g=gap(e.n.position,jet.position),d=Math.round(g.length()),a=Math.atan2(g.x,g.z)-yaw,x=Math.atan2(Math.sin(a),Math.cos(a));
-  top="મિશન "+level+" · બાકી "+foes.length+" · "+kindTag(e)+" "+d+" m";
-  if(landing||docked)step=docked?"⛽ ઇંધણ ભરાય છે":"🛬 બેઝ પર જાવ છો";
-  else if(Math.abs(x)>.3)step=(Math.abs(x)>2.6?"↩ દુશ્મન પાછળ છે":x>0?"▶ જમણે વળો":"◀ ડાબે વળો")+" (અથવા અહીં દબાવો)";
-  else if(e.air)step=d>800?"▲ સીધા આગળ જાવ":g.y>60?"▲ UP દબાવો":g.y<-60?"▼ DOWN દબાવો":"🔥 FIRE અથવા MISSILE દબાવો";
-  else if(bombs>0)step=flat(e)>RANGE?"▲ નજીક જાવ":"💣 લાલ ✛ દુશ્મન પર આવે ત્યારે BOMB";
-  else step=missiles>0?"🚀 MISSILE દબાવો":"હથિયાર ખાલી: LAND દબાવો";
+  top=L("MISSION "+level+" · Left ","मिशन "+level+" · बाकी ")+foes.length+" · "+kindTag(e)+" "+d+" m";
+  if(landing||docked)step=docked?L("⛽ Refueling","⛽ ईंधन भर रहा है"):L("🛬 Returning to base","🛬 बेस पर लौट रहे हैं");
+  else if(Math.abs(x)>.3)step=(Math.abs(x)>2.6?L("↩ Enemy is behind","↩ दुश्मन पीछे है"):x>0?L("▶ Turn right","▶ दाएँ मुड़ें"):L("◀ Turn left","◀ बाएँ मुड़ें"))+L(" (or tap here)"," (या यहाँ दबाएँ)");
+  else if(e.air)step=d>800?L("▲ Fly straight ahead","▲ सीधे आगे उड़ें"):g.y>60?L("▲ Press UP","▲ UP दबाएँ"):g.y<-60?L("▼ Press DOWN","▼ DOWN दबाएँ"):L("🔥 Press FIRE or MISSILE","🔥 FIRE या MISSILE दबाएँ");
+  else if(bombs>0)step=flat(e)>RANGE?L("▲ Get closer","▲ और पास जाएँ"):L("💣 Press BOMB when red ✛ is on the enemy","💣 लाल ✛ दुश्मन पर आए तब BOMB दबाएँ");
+  else step=missiles>0?L("🚀 Press MISSILE","🚀 MISSILE दबाएँ"):L("Out of weapons: press LAND","हथियार खत्म: LAND दबाएँ");
  }
  const html="<small>"+top+"</small><b>"+step+"</b>";
  if(guide.innerHTML!==html)guide.innerHTML=html;
@@ -1016,7 +1036,7 @@ scene.onBeforeRenderObservable.add(()=>{
   if(struck||x.t<=0||(x.lost&&x.t<9)){x.m.dispose();inbound.splice(i,1);if(struck){if(evade){score+=50;say("Dodged!",1.5);}else{explode(p.clone(),12);hurt(25);}}}
  }
  const danger=inbound.some(x=>!x.lost);$("mwarn").hidden=!danger;
- if(danger){const d=Math.round(gap(inbound[0].m.position,p).length());$("mwarn").textContent="⚠ MISSILE "+d+" m: press FLARE or ROLL";beepT-=dt;if(beepT<=0){beepT=Math.max(.12,d/1500);beep();}}
+ if(danger){const d=Math.round(gap(inbound[0].m.position,p).length());$("mwarn").textContent=tr("⚠ MISSILE "+d+" m: press FLARE or ROLL");beepT-=dt;if(beepT<=0){beepT=Math.max(.12,d/1500);beep();}}
 });
 /* ===== TARGET LOCK ===== */
 let lockBeep=0;
