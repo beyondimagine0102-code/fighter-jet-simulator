@@ -130,7 +130,24 @@ button:active{background:#2b86d1}
 #roll{background:#007c91!important}
 </style>
 <style>#ctl [data-k=up],#ctl [data-k=down],#turn,#loop,#atk{display:none!important}
-#tgt::before{content:"🎯";display:block;font-size:20px}</style></head>
+#tgt::before{content:"🎯";display:block;font-size:20px}</style>
+<style>
+#side{display:contents}
+@media (orientation:landscape){
+#side{display:flex;flex-direction:column;gap:3px;position:fixed;left:138px;top:6px;width:min(190px,23vw);max-height:66%;overflow:hidden;pointer-events:none;z-index:2}
+#side>#guide,#side>#boss,#side>#brief,#side>#fuelbox,#side>#msg,#side>#warn,#side>#mwarn,#side>#nav,#side>#sub,#side>#stat{position:static!important;transform:none!important;width:100%!important;margin:0!important;text-align:left!important;flex:none}
+#side>#guide{min-height:0;padding:3px 6px!important;border-width:1px;border-radius:8px;pointer-events:auto}
+#side>#guide small{font-size:9px}#side>#guide b{font-size:12px}
+#side>#boss{height:8px}
+#side>#brief{box-sizing:border-box;font-size:10px!important;line-height:1.35;padding:4px 6px!important}
+#side>#msg,#side>#warn,#side>#mwarn,#side>#nav,#side>#sub{font-size:10px!important;line-height:1.3;padding:0 2px!important}
+#side>#stat{font-size:9px!important}
+#side>#fuelbox{pointer-events:auto}#side>#fuelbox button{width:50%;height:36px;font-size:10px}
+#side>#brief:not([hidden])~#sub{display:none}
+#bcam{left:63%!important;top:3%!important;width:22%!important;height:25%!important;font-size:10px}
+#bcam i{font-size:24px}#bcam b{font-size:12px}
+}
+</style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="frame" hidden><canvas id="panel" width="941" height="1672"></canvas></div>
@@ -168,7 +185,7 @@ button:active{background:#2b86d1}
 <button id="go" hidden>TAKE OFF ✈</button>
 <div id="menu">
 <h1>Jet Combat</h1>
-<div>Version 24</div>
+<div>Version 25</div>
 <div id="lang">Instructions: <button data-l="en">English</button> <button data-l="hi">हिन्दी</button></div>
 <button id="tap">TAP TO START</button>
 <div id="jets" hidden><button data-j="0" class=on><img src="jet.png" alt="">Stealth</button><button data-j="1"><img src="jet2.png" alt="">Desert</button><button data-j="2"><img src="jet3.png" alt="">Navy</button><button data-j="3"><img src="jet4.png" alt="">Shadow</button></div>
@@ -408,7 +425,7 @@ function react(i,t){face(i);hold=t;}
 const langBtns=document.querySelectorAll("[data-l]");
 const setLang=v=>{lang=v;try{localStorage.setItem("jetLang",v);}catch(e){}langBtns.forEach(b=>b.classList.toggle("on",b.dataset.l===v));};
 langBtns.forEach(b=>b.onclick=()=>setLang(b.dataset.l));setLang(lang);
-$("tap").onclick=()=>{$("tap").hidden=true;$("bases").hidden=$("jets").hidden=$("high").hidden=$("low").hidden=false;track("menu");};
+$("tap").onclick=()=>{try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(r)r.catch(()=>{});}catch(e){}$("tap").hidden=true;$("bases").hidden=$("jets").hidden=$("high").hidden=$("low").hidden=false;track("menu");};
 
 const keys={};
 document.querySelectorAll("[data-k]").forEach(b=>{
@@ -733,7 +750,7 @@ scene.onAfterRenderObservable.add(()=>{
  const main=mainFoe();
  for(const e of foes){
   const q=e.n.position,v=B.Vector3.TransformCoordinates(q,cam.getViewMatrix()),s=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),vp);
-  const big=e===main,r=big?28:14,col=e.air?"#ff3b30":"#ffb020",text=kindTag(e)+"  "+Math.round(gap(q,jet.position).length())+" m";
+  const big=e===main,r=big?20:11,col=e.air?"#ff3b30":"#ffb020",text=kindTag(e)+"  "+Math.round(gap(q,jet.position).length())+" m";
   mk.strokeStyle=mk.fillStyle=col;mk.lineWidth=big?4:2;mk.font=big?"900 15px system-ui":"700 11px system-ui";
   const label=(x,y)=>{const w=mk.measureText(text).width+12;x=Math.max(w/2,Math.min(W-w/2,x));
    mk.fillStyle="#000c";mk.fillRect(x-w/2,y-14,w,20);mk.fillStyle=col;mk.fillText(text,x,y+1);};
@@ -995,6 +1012,11 @@ scene.onBeforeRenderObservable.add(()=>{
 
 /* ===== BOMB CAMERA (small window) ===== */
 const bcam=new B.FreeCamera("bomb",V(0,0,0),scene);bcam.maxZ=12000;bcam.viewport=new B.Viewport(.55,.43,.42,.2);
+/* landscape: all notices in one column on the left, weapon camera at the top */
+const sideBox=document.createElement("div");sideBox.id="side";document.body.appendChild(sideBox);
+for(const id of ["guide","boss","mwarn","warn","msg","brief","fuelbox","nav","sub","stat"])sideBox.appendChild($(id));
+const placeCam=()=>{const v=innerWidth>innerHeight?[.63,.72,.22,.25]:[.55,.43,.42,.2];[bcam.viewport.x,bcam.viewport.y,bcam.viewport.width,bcam.viewport.height]=v;};
+addEventListener("resize",placeCam);placeCam();
 let hold_=0;const spot=V(0,0,0);
 scene.activeCamera=cam;
 scene.onAfterAnimationsObservable.add(()=>{
@@ -1059,7 +1081,7 @@ scene.onAfterRenderObservable.add(()=>{
  const p=B.Vector3.Project(q,B.Matrix.Identity(),cam.getTransformationMatrix(),new B.Viewport(0,0,innerWidth,innerHeight));
  const r=lockT>=1?30:60-Math.min(1,lockT)*28;mk.strokeStyle=mk.fillStyle=lockT>=1?"#ff2020":"#ffffff";mk.lineWidth=3;
  mk.beginPath();mk.moveTo(p.x,p.y-r);mk.lineTo(p.x+r,p.y);mk.lineTo(p.x,p.y+r);mk.lineTo(p.x-r,p.y);mk.closePath();mk.stroke();
- mk.font="800 15px system-ui";mk.fillText(lockT>=1?"LOCKED: FIRE MISSILE":lockT>0?"LOCKING...":"TURN TOWARD TARGET",p.x,p.y+r+18);
+ mk.font="800 15px system-ui";mk.fillText(lockT>=1?"LOCKED: FIRE MISSILE":lockT>0?"LOCKING...":"",p.x,p.y+r+18);
 });
 
 /* ===== COCKPIT MOVEMENT + LANDSCAPE ===== */
@@ -1108,7 +1130,7 @@ scene.onAfterRenderObservable.add(()=>{
   const locked=lockT>=1&&sel&&foes.includes(sel);
   const q=locked?sel.n.position:jet.position.add(V(Math.sin(yaw)*Math.cos(pitch)*600,-Math.sin(pitch)*600,Math.cos(yaw)*Math.cos(pitch)*600));
   const s=proj(q),o=proj(jet.position);if(!s||!o)return;
-  mk.strokeStyle=mk.fillStyle=locked?"#ff2020":"#ffe600";mk.lineWidth=2;mk.setLineDash([8,8]);mk.beginPath();mk.moveTo(o.x,o.y);mk.lineTo(s.x,s.y);mk.stroke();mk.setLineDash([]);
+  mk.strokeStyle=mk.fillStyle=locked?"#ff2020":"#ffe600";mk.lineWidth=2;
   mk.font="800 26px system-ui";mk.fillText(locked?"✖":"✛",s.x,s.y+9);mk.font="700 12px system-ui";if(locked)mk.fillText("MISSILE HITS HERE",s.x,s.y-18);
  }
 });
